@@ -15,7 +15,7 @@ button{border:0;border-radius:12px;padding:13px 28px;background:linear-gradient(
 <div id="game"></div><div id="hud">
 <div id="brand" class="p">PMAR WORLD · CITY DRIVE</div>
 <div id="speedbox" class="p">سرعت<br><span id="speed">000</span> <small>KM/H</small><br><span id="gear">دنده: N</span></div>
-<div id="help" class="p">WASD حرکت / رانندگی · E ورود یا خروج از ماشین<br>Space ترمز دستی · R روشن/خاموش کردن باران · کشیدن ماوس: دوربین</div>
+<div id="help" class="p">WASD حرکت / رانندگی · E ورود یا خروج از ماشین<br>Space ترمز دستی · R باران · کشیدن ماوس: دوربین<br>حالت پیاده: F شلیک انرژی · 1/2/3 تغییر ابزار</div><div id="combatHud" class="p" style="top:125px;right:16px;text-align:right;pointer-events:none">ابزار انرژی: <b id="weaponName">پالس آبی</b><br>امتیاز تمرین: <b id="targetScore">۰</b></div><div id="crosshair" style="position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px;pointer-events:none;z-index:2;color:#8ff;font-size:22px;text-align:center;line-height:16px;text-shadow:0 0 8px #000">+</div>
 <div id="mission" class="p">آزادی در شهر<br><span style="color:#8ce5ef">شهر را کشف کن</span></div></div>
 <div style="position:fixed;bottom:4px;right:8px;z-index:2;color:#ffffff99;font:10px Tahoma;pointer-events:none">BMW M4 Competition model: SRT Performance · CC BY 4.0</div>
 <div id="career"><div class="p"><div>💰 موجودی: <span id="money">۱۰۰۰</span> $</div><div>🚨 وضعیت پلیس: <span id="wanted">☆☆☆☆☆</span></div><div id="jobtext">شغلی انتخاب کن و درآمد داشته باش.</div><button id="taxi">شروع شغل تاکسی</button><button id="courier">شروع شغل پیک</button><button id="chase">تمرین تعقیب پلیس</button></div></div>
@@ -205,9 +205,51 @@ try{
  sphere(.19,skin,0,1.66,0);const torso=limb(.25,.32,.65,shirt,0,1.12,0);
  for(const side of [-1,1]){limb(.105,.12,.58,shirt,side*.34,1.12,0);sphere(.11,skin,side*.34,.79,0);limb(.13,.16,.68,pants,side*.14,.48,0);box(.29,.13,.43,shoe,side*.14,.12,-.06,player)}
  player.position.set(3.2,WALK_Y,8);player.visible=false;
+ // Fictional arcade training mode: energy tools can tag floating robot targets only.
+ const arcadeWeapons=[
+  {name:'پالس آبی',color:0x48dfff,range:85},
+  {name:'پالس سبز',color:0x67ff9b,range:70},
+  {name:'پالس بنفش',color:0xc58bff,range:100}
+ ];
+ let arcadeWeapon=0,targetScore=0,lastShot=0;
+ const weaponNameEl=document.querySelector('#weaponName'),targetScoreEl=document.querySelector('#targetScore');
+ const drones=[],droneGroup=new THREE.Group();scene.add(droneGroup);
+ const droneMat=M(0x263e50,.3,.55),droneGlow=new THREE.MeshBasicMaterial({color:0x55eaff});
+ for(let i=0;i<8;i++){
+  const g=new THREE.Group();
+  const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,1),droneMat);g.add(core);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.02,.075,8,24),new THREE.MeshBasicMaterial({color:0x39dff5}));ring.rotation.x=Math.PI/2;g.add(ring);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),droneGlow);eye.position.set(0,.08,.68);g.add(eye);
+  const p=[[-12,2.4,-28],[0,3,-38],[13,2.5,-30],[-25,2.2,-8],[25,2.8,-12],[-18,2.5,24],[18,2.5,24],[0,3.2,38]][i];
+  g.position.set(p[0],p[1],p[2]);droneGroup.add(g);drones.push(g);
+ }
+ const arcadeRay=new THREE.Raycaster(),arcadeCenter=new THREE.Vector2(0,0),beamMat=new THREE.LineBasicMaterial({color:0x48dfff,transparent:true,opacity:.95});
+ let activeBeam=null,beamUntil=0;
+ function setArcadeWeapon(n){arcadeWeapon=(n+arcadeWeapons.length)%arcadeWeapons.length;weaponNameEl.textContent=arcadeWeapons[arcadeWeapon].name;}
+ function fireArcadePulse(){
+  const now=performance.now();if(now-lastShot<260)return;lastShot=now;
+  if(inCar){jobEl.textContent='برای تمرین هدف‌گیری، اول با E از ماشین پیاده شو.';return;}
+  const w=arcadeWeapons[arcadeWeapon];arcadeRay.setFromCamera(arcadeCenter,camera);
+  const hits=arcadeRay.intersectObjects(drones,true);
+  let end=camera.position.clone().add(arcadeRay.ray.direction.clone().multiplyScalar(w.range));
+  if(hits.length&&hits[0].distance<=w.range){
+   const hit=hits[0].object;let drone=hit;while(drone.parent&&drone.parent!==droneGroup)drone=drone.parent;
+   if(drone.parent===droneGroup){
+    targetScore++;targetScoreEl.textContent=String(targetScore);
+    const idx=drones.indexOf(drone),spots=[[-12,2.4,-28],[0,3,-38],[13,2.5,-30],[-25,2.2,-8],[25,2.8,-12],[-18,2.5,24],[18,2.5,24],[0,3.2,38]];
+    const p=spots[(idx+targetScore+3)%spots.length];drone.position.set(p[0]+(Math.random()-.5)*8,p[1],p[2]+(Math.random()-.5)*8);
+    jobEl.textContent='هدف رباتی ثبت شد! امتیاز: '+targetScore;
+   }
+   end=hits[0].point.clone();
+  }
+  const points=[camera.position.clone(),end];const geo=new THREE.BufferGeometry().setFromPoints(points);
+  if(activeBeam){scene.remove(activeBeam);activeBeam.geometry.dispose();}
+  activeBeam=new THREE.Line(geo,new THREE.LineBasicMaterial({color:w.color,transparent:true,opacity:.9}));scene.add(activeBeam);beamUntil=now+95;
+ }
+
  let inCar=true,playerYaw=0,walkPhase=0,lastE=false;
  let speed=0,heading=0,steer=0,camYaw=0,camPitch=.22,drag=false,lastX=0,lastY=0;const keys={};
- addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});
+ addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='KeyF')fireArcadePulse();if(e.code==='Digit1')setArcadeWeapon(0);if(e.code==='Digit2')setArcadeWeapon(1);if(e.code==='Digit3')setArcadeWeapon(2)});
  addEventListener('keyup',e=>keys[e.code]=false);
  renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY});addEventListener('pointerup',()=>drag=false);
  addEventListener('pointermove',e=>{if(drag){camYaw-=(e.clientX-lastX)*.004;camPitch=Math.max(-.05,Math.min(.7,camPitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY}});
@@ -295,7 +337,7 @@ try{
  // Ground plane is the walkable surface; lock character roots to it.
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));
 
- let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min(.033,(now-prev)/1000);prev=now;update(dt);renderer.render(scene,camera)}camera.position.set(0,5,20);camera.lookAt(0,0,0);requestAnimationFrame(animate);
+ let prev=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min(.033,(now-prev)/1000);prev=now;update(dt);if(activeBeam&&now>beamUntil){scene.remove(activeBeam);activeBeam.geometry.dispose();activeBeam.material.dispose();activeBeam=null;}renderer.render(scene,camera)}camera.position.set(0,5,20);camera.lookAt(0,0,0);requestAnimationFrame(animate);
  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.4))});
 }catch(err){console.error(err);document.querySelector('#start').style.display='grid';errorBox.textContent=String(err?.message||err)}
 </script></body></html>
