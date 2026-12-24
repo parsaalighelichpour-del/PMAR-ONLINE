@@ -146,7 +146,7 @@ try{
     model.updateMatrixWorld(true);
     const originalBounds=new THREE.Box3().setFromObject(model);
     const originalSize=originalBounds.getSize(new THREE.Vector3());
-    const scale=4.7/Math.max(originalSize.x,originalSize.z,.001);
+    const scale=5.9/Math.max(originalSize.x,originalSize.z,.001);
     model.scale.setScalar(scale);
     if(originalSize.x>originalSize.z) model.rotation.y=Math.PI/2;
     // Turn the source model around to face the game's forward (-Z) direction.
