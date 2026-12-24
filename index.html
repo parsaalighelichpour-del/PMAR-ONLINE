@@ -13,10 +13,10 @@ button{border:0;border-radius:12px;padding:13px 28px;background:linear-gradient(
 #career{position:fixed;top:82px;left:16px;z-index:3;pointer-events:auto;width:220px}#career .p{position:static;margin-bottom:8px}#career button{width:100%;margin-top:6px;padding:9px 10px;font-size:12px}#money{color:#9df2c5;font-weight:bold;font-size:18px}#wanted{color:#ffd36b;font-size:16px}#jobtext{font-size:12px;line-height:1.8;color:#d9edf2}
 </style></head><body>
 <div id="game"></div><div id="hud">
-<div id="brand" class="p">PMAR WORLD · CITY DRIVE</div>
+<div id="brand" class="p">PMAR WORLD · OPEN CITY</div>
 <div id="speedbox" class="p">سرعت<br><span id="speed">000</span> <small>KM/H</small><br><span id="gear">دنده: N</span></div>
 <div id="help" class="p">WASD حرکت / رانندگی · E ورود یا خروج از ماشین<br>Space ترمز دستی · R باران · کشیدن ماوس: دوربین<br>حالت پیاده: F شلیک انرژی · 1/2/3 تغییر ابزار</div><div id="combatHud" class="p" style="top:125px;right:16px;text-align:right;pointer-events:none">ابزار انرژی: <b id="weaponName">پالس آبی</b><br>امتیاز تمرین: <b id="targetScore">۰</b></div><div id="crosshair" style="position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px;pointer-events:none;z-index:2;color:#8ff;font-size:22px;text-align:center;line-height:16px;text-shadow:0 0 8px #000">+</div>
-<div id="mission" class="p">آزادی در شهر<br><span style="color:#8ce5ef">شهر را کشف کن</span></div></div>
+<div id="mission" class="p">آزادی در شهر<br><span style="color:#8ce5ef">ترافیک و شهر زنده را کشف کن</span></div></div>
 <div style="position:fixed;bottom:4px;right:8px;z-index:2;color:#ffffff99;font:10px Tahoma;pointer-events:none">BMW M4 Competition model: SRT Performance · CC BY 4.0</div>
 <div id="career"><div class="p"><div>💰 موجودی: <span id="money">۱۰۰۰</span> $</div><div>🚨 وضعیت پلیس: <span id="wanted">☆☆☆☆☆</span></div><div id="jobtext">شغلی انتخاب کن و درآمد داشته باش.</div><button id="taxi">شروع شغل تاکسی</button><button id="courier">شروع شغل پیک</button><button id="chase">تمرین تعقیب پلیس</button></div></div>
 <div id="start"><div class="card"><h1>PMAR WORLD</h1><p>نسخهٔ رانندگی سه‌بعدی<br>برای شروع وارد شهر شو.</p><button id="play">شروع رانندگی</button><p id="error"></p></div></div>
@@ -380,10 +380,47 @@ try{
  }
  // Give the BMW and character proper shadow casting for a more grounded look.
  car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+
+ // Living city layer: lightweight AI traffic and sidewalk pedestrians.
+ const trafficCars=[];
+ const trafficPaint=[0xc43b32,0x236b9c,0xd7d2c4,0x292f36,0xb58a36,0x2d7657];
+ function makeTrafficCar(color){
+  const g=new THREE.Group(),paint=M(color,.3,.55),glassAI=M(0x1b303a,.18,.35),rubber=M(0x101214,.92);
+  box(1.9,.58,3.8,paint,0,.72,0,g);
+  box(1.62,.58,1.75,glassAI,0,1.22,-.12,g);
+  box(.48,.12,.08,M(0xffe6ad,.25),-.58,.72,-1.94,g);box(.48,.12,.08,M(0xffe6ad,.25),.58,.72,-1.94,g);
+  box(.5,.12,.08,M(0xff453c,.3),-.58,.72,1.94,g);box(.5,.12,.08,M(0xff453c,.3),.58,.72,1.94,g);
+  for(const side of [-1,1])for(const z of [-1.22,1.22]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,12),rubber);w.rotation.z=Math.PI/2;w.position.set(side*.98,.38,z);g.add(w);}
+  scene.add(g);return g;
+ }
+ for(let i=0;i<12;i++){
+  const lane=(i%2===0?-1:1),row=[-240,-120,0,120,240,360][i%6];
+  const direction=i%2===0?1:-1,vehicle=makeTrafficCar(trafficPaint[i%trafficPaint.length]);
+  vehicle.position.set(-560+(i*91)%1120,.05,row+lane*5.2);
+  if(direction<0)vehicle.rotation.y=Math.PI;
+  trafficCars.push({mesh:vehicle,direction,speed:9+(i%4)*2,row:row+lane*5.2});
+ }
+ const walkers=[];
+ function makeWalker(index){
+  const g=new THREE.Group(),shirt=M([0x345f8a,0x9b593d,0x55734c,0x78628e,0xb3a16c][index%5]),skin=M(0xb98565),pants=M(0x303a46);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.55,3,7),shirt);torso.position.y=1.08;g.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),skin);head.position.y=1.62;g.add(head);
+  for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.42,2,6),pants);leg.position.set(side*.12,.43,0);g.add(leg);}
+  scene.add(g);return g;
+ }
+ for(let i=0;i<16;i++){
+  const side=i%2===0?-1:1,row=[-240,-120,0,120][Math.floor(i/4)%4],walker=makeWalker(i);
+  walker.position.set(-510+(i*67)%1020,.0,row+side*19);
+  walkers.push({mesh:walker,direction:i%2===0?1:-1,speed:1.0+(i%3)*.25,row:row+side*19,phase:i*.7});
+ }
  function update(dt){
   // Fixed bright daytime mode: clear blue sky, strong sun and crisp daylight.
   const daylight=1;scene.background.set(0x8fc7e8);scene.fog.color.set(0x8fc7e8);scene.fog.density=.00034;sun.intensity=3.35;sun.position.set(-85,190,65);fillLight.intensity=1.05;renderer.toneMappingExposure=1.18;
   const rainKey=!!keys.KeyR;if(rainKey&&!lastRainKey){rainOn=!rainOn;rain.visible=rainOn;jobEl.textContent=rainOn?'باران روشن شد.':'باران خاموش شد.';}lastRainKey=rainKey;if(rainOn){rain.position.set(camera.position.x,0,camera.position.z);const arr=rainGeo.attributes.position.array;for(let i=0;i<rainCount;i++){arr[i*3+1]-=dt*34;if(arr[i*3+1]<0){arr[i*3+1]=35+Math.random()*10;arr[i*3]=(Math.random()-.5)*95;arr[i*3+2]=(Math.random()-.5)*95;}}rainGeo.attributes.position.needsUpdate=true;}
+
+  // Move ambient traffic along the city grid and keep it inside the playable district.
+  for(const v of trafficCars){v.mesh.position.x+=v.direction*v.speed*dt;if(v.mesh.position.x>570)v.mesh.position.x=-570;if(v.mesh.position.x< -570)v.mesh.position.x=570;}
+  for(const p of walkers){p.mesh.position.x+=p.direction*p.speed*dt;p.mesh.position.z=p.row+Math.sin(performance.now()*.0015+p.phase)*.28;if(p.mesh.position.x>540)p.mesh.position.x=-540;if(p.mesh.position.x< -540)p.mesh.position.x=540;p.mesh.rotation.y=p.direction>0?-Math.PI/2:Math.PI/2;}
   const gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
   const eNow=!!keys.KeyE;if(eNow&&!lastE){
    const actor=inCar?car.position:player.position;
