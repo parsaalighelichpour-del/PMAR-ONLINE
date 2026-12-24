@@ -418,7 +418,7 @@ try{
  const walkerMixers=[];
  (async()=>{
   try{
-   const [{GLTFLoader},{SkeletonUtils}]=await Promise.all([
+   const [{GLTFLoader},{clone:cloneSkeleton}]=await Promise.all([
     import('https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js?bundle'),
     import('https://esm.sh/three@0.160.0/examples/jsm/utils/SkeletonUtils.js?bundle')
    ]);
@@ -427,7 +427,7 @@ try{
    const sources=await Promise.all(urls.map(url=>loader.loadAsync(url)));
    walkers.forEach((p,i)=>{
     const source=sources[i% sources.length];
-    const model=SkeletonUtils.clone(source.scene);
+    const model=cloneSkeleton(source.scene);
     model.scale.setScalar(1.02);
     model.rotation.y=Math.PI;
     model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
