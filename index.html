@@ -71,16 +71,53 @@ try{
     addTile(z===0?avenue:straight,x,z,Math.PI/2);
    }
    for(const x of roads)for(const z of roads)addTile(cross,x,z,0);
+   // Dense 3D city districts: varied building heights, sidewalks, a central park and a waterfront.
    const buildingModels=[tower,office,shop];
+   const blockCoords=[-280,-210,-140,-70,70,140,210,280];
    let lot=0;
-   for(const x of [-270,-90,90,270])for(const z of [-270,-90,90,270]){
+   for(const x of blockCoords)for(const z of blockCoords){
+    // Leave clear corridors around the three main avenues and reserve a central green plaza.
+    if([-180,0,180].some(v=>Math.abs(x-v)<33)||[-180,0,180].some(v=>Math.abs(z-v)<33))continue;
+    if(x>=65&&x<=145&&z>=65&&z<=145)continue;
     const src=buildingModels[lot%buildingModels.length],a=src.clone(true);
-    a.scale.setScalar(18);a.position.set(x+(lot%2?25:-25),0,z+(lot%3?22:-22));a.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map){o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();o.material.map.minFilter=THREE.LinearMipmapLinearFilter;}if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat.roughness!==undefined)mat.roughness=Math.min(.82,Math.max(.38,mat.roughness));if(mat.metalness!==undefined)mat.metalness=Math.min(.18,mat.metalness);mat.needsUpdate=true;}}}});scene.add(a);
-    addBoxCollider(a,1.1);
-    lot++;
-    if(lot%4===0){const b=station.clone(true);b.scale.setScalar(14);b.position.set(x+(lot%2?-28:28),0,z+(lot%2?25:-25));b.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map)o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat.roughness!==undefined)mat.roughness=.58;mat.needsUpdate=true;}}}});scene.add(b);
-     addBoxCollider(b,1.1)}
+    const scale=lot%7===0?13.5:lot%3===0?11.5:9.5;
+    a.scale.setScalar(scale);a.position.set(x+(lot%2?5:-5),0,z+(lot%3?4:-4));
+    a.rotation.y=(lot%4)*Math.PI/2;
+    a.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map){o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();o.material.map.minFilter=THREE.LinearMipmapLinearFilter;}if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat.roughness!==undefined)mat.roughness=Math.min(.84,Math.max(.36,mat.roughness));if(mat.metalness!==undefined)mat.metalness=Math.min(.2,mat.metalness);mat.needsUpdate=true;}}}});
+    scene.add(a);addBoxCollider(a,1.35);lot++;
+    if(lot%11===0){const b=station.clone(true);b.scale.setScalar(10);b.position.set(x+18,0,z-17);b.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(b);addBoxCollider(b,1.1);}
    }
+   // A landscaped city park with lawns, paths, trees, lamps and a small reflecting pond.
+   const park=new THREE.Group();scene.add(park);
+   const lawn=new THREE.Mesh(new THREE.BoxGeometry(74,.22,74),M(0x477b4c,.98));lawn.position.set(105,-.12,105);lawn.receiveShadow=true;park.add(lawn);
+   const pathMat=M(0xc4b99b,.96),waterMat=new THREE.MeshPhysicalMaterial({color:0x278da8,roughness:.16,metalness:.18,transparent:true,opacity:.88});
+   const pathA=new THREE.Mesh(new THREE.BoxGeometry(7,.12,70),pathMat);pathA.position.set(105,.04,105);park.add(pathA);
+   const pathB=new THREE.Mesh(new THREE.BoxGeometry(70,.12,7),pathMat);pathB.position.set(105,.05,105);park.add(pathB);
+   const pond=new THREE.Mesh(new THREE.BoxGeometry(19,.18,12),waterMat);pond.position.set(124,.02,124);park.add(pond);
+   const parkTreePositions=[ [78,78],[132,78],[78,132],[132,132],[92,142],[142,92],[68,108],[108,68] ];
+   for(const [tx,tz] of parkTreePositions){const t=treeModel.clone(true);t.scale.setScalar(5.5);t.position.set(tx,0,tz);t.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});park.add(t);addCircleCollider(tx,tz,1.8);}
+   const benchMat=M(0x65452e,.8),benchMetal=M(0x303b43,.55,.45);
+   for(const [bx,bz,rot] of [[85,105,0],[125,85,Math.PI/2],[85,125,Math.PI/2],[145,105,0]]){
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(2.4,.18,.62),benchMat);seat.position.set(bx,.65,bz);seat.rotation.y=rot;seat.castShadow=true;park.add(seat);
+    const leg1=new THREE.Mesh(new THREE.BoxGeometry(.13,.62,.13),benchMetal);leg1.position.set(bx-.8,.32,bz);leg1.rotation.y=rot;park.add(leg1);
+    const leg2=leg1.clone();leg2.position.set(bx+.8,.32,bz);park.add(leg2);
+   }
+   // Raised sidewalks and avenue medians make the street layout read as a real 3D city.
+   const sidewalkMat=M(0x9a9b91,.94),medianMat=M(0x587b57,.96);
+   for(const axis of [-180,0,180]){
+    for(const side of [-1,1]){
+     const sx=axis+side*15;
+     const slab=new THREE.Mesh(new THREE.BoxGeometry(3,.24,600),sidewalkMat);slab.position.set(sx,-.02,0);slab.receiveShadow=true;scene.add(slab);
+     const sz=axis+side*15;
+     const slab2=new THREE.Mesh(new THREE.BoxGeometry(600,.24,3),sidewalkMat);slab2.position.set(0,-.015,sz);slab2.receiveShadow=true;scene.add(slab2);
+    }
+    const median=new THREE.Mesh(new THREE.BoxGeometry(2.2,.3,600),medianMat);median.position.set(axis===0?0:axis,-.005,0);scene.add(median);
+   }
+   // Waterfront promenade on the eastern edge of the city.
+   const river=new THREE.Mesh(new THREE.BoxGeometry(48,.28,600),waterMat);river.position.set(330,-.2,0);scene.add(river);
+   const promenadeMat=M(0xb7b5a7,.9);
+   for(const x of [302,358]){const walk=new THREE.Mesh(new THREE.BoxGeometry(5,.35,600),promenadeMat);walk.position.set(x,-.02,0);walk.receiveShadow=true;scene.add(walk);}
+   for(let i=0;i<18;i++){const t=treeModel.clone(true);t.scale.setScalar(6.2);t.position.set(i%2?294:366,0,-280+i*33);t.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(t);addCircleCollider(t.position.x,t.position.z,2);}
    for(let i=0;i<24;i++){
     const t=treeModel.clone(true);t.scale.setScalar(7.5);const a=i/24*Math.PI*2;t.position.set(Math.cos(a)*235,0,Math.sin(a)*235);t.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(t);addCircleCollider(t.position.x,t.position.z,2.4);
    }
