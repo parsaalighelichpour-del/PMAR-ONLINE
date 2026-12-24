@@ -46,52 +46,138 @@ try{
  // Vehicle glass material is declared with the BMW body below.
  const solidColliders=[];
  const groundMat=M(0x596c57,.98);const floor=new THREE.Mesh(new THREE.PlaneGeometry(1500,1500),groundMat);floor.rotation.x=-Math.PI/2;floor.position.y=-.32;floor.receiveShadow=true;scene.add(floor);
- // Complete CC0 voxel city scene (single GLB asset).
- (async()=>{
-  try{
-   const {GLTFLoader}=await import('https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js?bundle');
-   const loader=new GLTFLoader();
-   const cityUrl='https://cdn.3dassets.dev/assets/24928/v1/model.glb';
-   const gltf=await new Promise((resolve,reject)=>loader.load(cityUrl,resolve,undefined,reject));
-   const cityRoot=gltf.scene;
-   const bounds=new THREE.Box3().setFromObject(cityRoot);
-   const size=bounds.getSize(new THREE.Vector3());
-   const maxSpan=Math.max(size.x,size.z,1);
-   const cityScale=600/maxSpan;
-   cityRoot.scale.setScalar(cityScale);
-   cityRoot.updateMatrixWorld(true);
-   const scaledBounds=new THREE.Box3().setFromObject(cityRoot);
-   const scaledCenter=scaledBounds.getCenter(new THREE.Vector3());
-   // Center the scaled map and place its lowest point exactly on the ground.
-   cityRoot.position.x-=scaledCenter.x;
-   cityRoot.position.y-=scaledBounds.min.y;
-   cityRoot.position.z-=scaledCenter.z;
-   cityRoot.updateMatrixWorld(true);
-   cityRoot.traverse(o=>{
-    if(o.isMesh){
-     o.castShadow=true;o.receiveShadow=true;
-     if(o.material){
-      const mats=Array.isArray(o.material)?o.material:[o.material];
-      for(const mat of mats){
-       if(mat.map){mat.map.anisotropy=renderer.capabilities.getMaxAnisotropy();mat.map.minFilter=THREE.LinearMipmapLinearFilter;}
-       mat.needsUpdate=true;
-      }
-     }
+ // Procedural realistic urban district built directly with Three.js.
+ // Main asphalt grid, curbs, sidewalks, road markings and detailed buildings.
+ const asphalt=M(0x252b30,.94),asphaltPatch=M(0x343a3e,.96),concrete=M(0x929795,.96),curbMat=M(0xb9b8ad,.9);
+ const lanePaint=M(0xe4dfc9,.72),yellowPaint=M(0xd5b85b,.78),grass=M(0x52694d,1),bark=M(0x594334,1),leafMats=[M(0x315a3e,1),M(0x426b47,1),M(0x58764a,1)];
+ const facadeMats=[M(0xaaa69a,.88),M(0x777e80,.86),M(0xb5a58e,.9),M(0x8c9697,.86),M(0x9b8d7e,.9),M(0x77736c,.9)];
+ const glassMats=[M(0x253d4a,.22,.38),M(0x385563,.2,.32),M(0x1d303b,.18,.42)];
+ const metal=M(0x343b3e,.55,.65),roofMat=M(0x555b5b,.9);
+ // Green city parcels between the streets.
+ const districtGround=new THREE.Mesh(new THREE.PlaneGeometry(600,600),grass);districtGround.rotation.x=-Math.PI/2;districtGround.position.y=-.24;districtGround.receiveShadow=true;scene.add(districtGround);
+ // Two-way streets on a 120 m grid. Spawn point (0,8) sits on the central avenue.
+ const roadLines=[-240,-120,0,120,240];
+ for(const p of roadLines){
+  box(27,.16,600,asphalt,p,-.12,0);
+  box(600,.16,27,asphalt,0,-.12,p);
+  // Raised sidewalks and curbs on both sides of each avenue.
+  for(const s of [-1,1]){
+   box(4.8,.34,600,concrete,p+s*16,-.02,0);
+   box(600,.34,4.8,concrete,0,-.02,p+s*16);
+   box(.22,.42,600,curbMat,p+s*13.55,.02,0);
+   box(600,.42,.22,curbMat,0,.02,p+s*13.55);
+  }
+  // Broken white lane separators.
+  for(let z=-292;z<300;z+=18)box(.18,.025,8,lanePaint,p,-.025,z);
+  for(let x=-292;x<300;x+=18)box(8,.025,.18,lanePaint,x,-.025,p);
+  // Short yellow no-passing marks near intersections.
+  for(const q of [-240,-120,0,120,240]){
+   if(q===p)continue;
+   box(.12,.026,16,yellowPaint,p-.65,-.022,q);
+   box(16,.026,.12,yellowPaint,q,-.022,p-.65);
+  }
+ }
+ // Crosswalks at the central intersections.
+ for(const x of [-120,0,120])for(const z of [-120,0,120]){
+  for(let i=0;i<7;i++){
+   box(2.1,.035,.72,lanePaint,x-7.2+i*2.4,-.018,z-15.5);
+   box(.72,.035,2.1,lanePaint,x-15.5,-.018,z-7.2+i*2.4);
+  }
+ }
+ // Building constructor: layered facades, glass windows, ledges and rooftop equipment.
+ function makeBuilding(x,z,w,d,h,style=0){
+  const mat=facadeMats[style%facadeMats.length],b=new THREE.Group();b.position.set(x,0,z);scene.add(b);
+  const base=box(w,h,d,mat,0,h/2,0,b);base.castShadow=true;base.receiveShadow=true;
+  const floors=Math.max(2,Math.floor(h/3.5)),winW=Math.min(2.1,w*.19),winH=1.35;
+  const frontZ=d/2+.012,sideX=w/2+.012;
+  for(let floor=0;floor<floors;floor++){
+   const y=2.05+floor*3.35;if(y+winH>h-.5)continue;
+   const count=Math.max(2,Math.floor(w/5));
+   for(let j=0;j<count;j++){
+    const wx=-w/2+(j+.5)*w/count;
+    const pane=new THREE.Mesh(new THREE.BoxGeometry(winW,winH,.055),glassMats[(style+j+floor)%glassMats.length]);
+    pane.position.set(wx,y,frontZ);pane.castShadow=false;b.add(pane);
+    const sill=box(winW+.18,.12,.16,metal,wx,y-.78,frontZ+.025,b);
+   }
+   if(w>18){
+    const countSide=Math.max(2,Math.floor(d/6));
+    for(let j=0;j<countSide;j++){
+     const wz=-d/2+(j+.5)*d/countSide;
+     const pane=new THREE.Mesh(new THREE.BoxGeometry(.055,winH,Math.min(1.7,d*.18)),glassMats[(style+floor+j+1)%glassMats.length]);
+     pane.position.set(sideX,y,wz);b.add(pane);
     }
-   });
-   scene.add(cityRoot);
-   console.info('PMAR: complete voxel city GLB loaded',size);
-  }catch(err){
-   console.error('Complete city GLB failed to load; using fallback city.',err);
-   const roadMat=M(0x30383d,.9),blockMat=M(0x89969a,.85);
-   for(const x of [-180,0,180])box(24,.12,600,roadMat,x,-.1,0);
-   for(const z of [-180,0,180])box(600,.12,24,roadMat,0,-.09,z);
-   for(const x of [-270,-90,90,270])for(const z of [-270,-90,90,270]){
-    box(28,35,28,blockMat,x,17.5,z);
-    solidColliders.push({minX:x-14.8,maxX:x+14.8,minZ:z-14.8,maxZ:z+14.8});
    }
   }
- })();
+  // Floor bands and a darker ground-floor storefront.
+  for(let y=3.55;y<h-1;y+=3.35)box(w+.18,.12,d+.18,curbMat,0,y,0,b);
+  box(w+.08,2.8,d+.08,facadeMats[(style+2)%facadeMats.length],0,1.42,0,b);
+  for(let j=0;j<Math.max(2,Math.floor(w/5));j++){
+   const wx=-w/2+(j+.5)*w/Math.max(2,Math.floor(w/5));
+   box(Math.min(2.2,w*.18),1.75,.07,glassMats[(style+j)%3],wx,1.55,frontZ+.06,b);
+  }
+  box(w+.7,.35,d+.7,roofMat,0,h+.16,0,b);
+  // Rooftop ventilation and utility housings.
+  for(let k=0;k<2;k++){
+   const unit=box(2.2,1.15,1.8,metal,(k?1:-1)*w*.22,h+.85,0,b);unit.castShadow=true;
+   box(2.35,.12,1.95,curbMat,(k?1:-1)*w*.22,h+1.48,0,b);
+  }
+  // Building footprint collision.
+  solidColliders.push({minX:x-w/2-1.2,maxX:x+w/2+1.2,minZ:z-d/2-1.2,maxZ:z+d/2+1.2});
+  return b;
+ }
+ // 4 x 4 urban blocks with varied mid-rise apartments, offices and shops.
+ let seed=27;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ for(let ix=0;ix<4;ix++)for(let iz=0;iz<4;iz++){
+  const cx=-180+ix*120,cz=-180+iz*120;
+  // Pocket green spaces in alternating blocks.
+  if((ix+iz)%3===0){
+   box(46,.18,42,concrete,cx,-.12,cz);
+   box(34,.12,30,grass,cx,-.015,cz);
+   for(let t=0;t<4;t++)makeBuilding(cx+(t%2?1:-1)*31,cz+(t<2?-1:1)*27,18,18,12+rnd()*10,t+ix);
+  }else{
+   makeBuilding(cx-24,cz-20,27+rnd()*8,28+rnd()*8,19+rnd()*22,ix+iz);
+   makeBuilding(cx+23,cz+20,29+rnd()*7,25+rnd()*8,25+rnd()*29,ix+iz+2);
+   if(rnd()>.42)makeBuilding(cx+24,cz-24,18,19,12+rnd()*10,ix+2);
+  }
+ }
+ // Street trees: trunk, layered crowns and small planted squares.
+ function makeTree(x,z,scale=1){
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*scale,.34*scale,3.2*scale,7),bark);trunk.position.set(x,1.6*scale,z);trunk.castShadow=true;scene.add(trunk);
+  for(let k=0;k<3;k++){
+   const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((2.1-k*.22)*scale,1),leafMats[k%3]);
+   crown.position.set(x+(rnd()-.5)*.45*scale,(3.4+k*.95)*scale,z+(rnd()-.5)*.45*scale);crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
+  }
+ }
+ for(const p of roadLines)for(let t=-270;t<=270;t+=30)for(const s of [-1,1]){
+  if(Math.abs(t-p)<24)continue;
+  makeTree(p+s*20.2,t,.82+rnd()*.25);
+  makeTree(t,p+s*20.2,.82+rnd()*.25);
+ }
+ // Modern street lamps with curved-looking arm and warm LED head.
+ const lampMat=M(0x252d31,.42,.72),lampGlow=new THREE.MeshStandardMaterial({color:0xffe6ad,emissive:0xffc66b,emissiveIntensity:1.6});
+ function makeLamp(x,z,rot=0){
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.16,7.2,10),lampMat);pole.position.set(x,3.6,z);pole.castShadow=true;scene.add(pole);
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,1.65),lampMat);arm.position.set(x,7.05,z+(rot?-.7:.7));arm.rotation.y=rot;scene.add(arm);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.52,.18,.82),lampMat);head.position.set(x,6.95,z+(rot? -1.35:1.35));scene.add(head);
+  const bulb=new THREE.Mesh(new THREE.BoxGeometry(.38,.035,.58),lampGlow);bulb.position.set(x,6.84,z+(rot?-1.35:1.35));scene.add(bulb);
+ }
+ for(const p of roadLines)for(let t=-240;t<=240;t+=80){
+  makeLamp(p+19,t,0);makeLamp(t,p-19,Math.PI);
+ }
+ // Roadside parking bays, parked civilian cars and benches.
+ const parkedColors=[0x697b86,0x8d3f32,0xc0c1b9,0x263e50,0x9c9b82];
+ for(let i=0;i<22;i++){
+  const x=-220+(i%6)*82+(rnd()-.5)*5,z=-220+Math.floor(i/6)*120;
+  if(Math.abs(x)<15&&Math.abs(z)<18)continue;
+  const parked=new THREE.Group();parked.position.set(x,.12,z);parked.rotation.y=(i%2?Math.PI/2:0);scene.add(parked);
+  const paint=M(parkedColors[i%parkedColors.length],.24,.62);
+  box(2.05,.72,4.15,paint,0,.65,0,parked);
+  box(1.78,.65,2.05,glass,0,1.27,-.12,parked);
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+   const wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,16),tireMat);wh.rotation.z=Math.PI/2;wh.position.set(sx*1.04,.38,sz*1.35);parked.add(wh);
+  }
+ }
+ console.info('PMAR: procedural realistic city district generated');
  const CAR_RIDE_HEIGHT=.72; // raise the BMW so its wheels and chassis sit above the imported road mesh
  const car=new THREE.Group();scene.add(car);
  const body=new THREE.MeshPhysicalMaterial({color:0x0c5d91,metalness:.72,roughness:.19,clearcoat:1,clearcoatRoughness:.08,reflectivity:1});
