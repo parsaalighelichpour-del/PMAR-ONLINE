@@ -96,6 +96,7 @@ try{
    for(const x of [-270,-90,90,270])for(const z of [-270,-90,90,270]){box(28,35,28,blockMat,x,17.5,z);solidColliders.push({minX:x-14.8,maxX:x+14.8,minZ:z-14.8,maxZ:z+14.8})};
   }
  })();
+ const CAR_RIDE_HEIGHT=.18; // keep the BMW chassis above the road surface
  const car=new THREE.Group();scene.add(car);
  const body=new THREE.MeshPhysicalMaterial({color:0x0c5d91,metalness:.72,roughness:.19,clearcoat:1,clearcoatRoughness:.08,reflectivity:1});
  const glass=new THREE.MeshPhysicalMaterial({color:0x102c3c,metalness:.35,roughness:.09,transparent:true,opacity:.94,clearcoat:1});
@@ -126,7 +127,7 @@ try{
  for(const side of [-1,1]){box(.035,.48,.04,darkTrim,side*.93,1.22,-.1,car);box(.035,.48,.04,darkTrim,side*.93,1.22,1.1,car)}
 
  for(const x of [-.72,.72]){const h=new THREE.Mesh(new THREE.BoxGeometry(.48,.16,.08),new THREE.MeshBasicMaterial({color:0xd9f4ff}));h.position.set(x,.95,-2.29);car.add(h);const t=new THREE.Mesh(new THREE.BoxGeometry(.5,.15,.08),new THREE.MeshBasicMaterial({color:0xff3024}));t.position.set(x,.95,2.29);car.add(t)}
- car.position.set(0,0,8);
+ car.position.set(0,CAR_RIDE_HEIGHT,8);
 
  // Load a real BMW M4 Competition GLB model (CC BY 4.0; attribution below)
  // Keep the existing car root so driving physics, camera, and missions remain connected.
@@ -237,7 +238,7 @@ try{
    // Axis-separated collision lets the car slide along walls instead of clipping through them.
    if(!blockedAt(nextX,car.position.z,2.35))car.position.x=nextX;else speed=0;
    if(!blockedAt(car.position.x,nextZ,2.35))car.position.z=nextZ;else speed=0;
-   car.position.y=0;
+   car.position.y=CAR_RIDE_HEIGHT;
   }else{
    const ix=(right?1:0)-(left?1:0),iz=(gas?1:0)-(brake?1:0);const moving=Math.hypot(ix,iz)>0;
    if(moving){const len=Math.hypot(ix,iz),vx=ix/len,vz=iz/len;playerYaw=Math.atan2(-vx,-vz)+camYaw;const nextX=player.position.x+(-Math.sin(playerYaw))*5.8*dt,nextZ=player.position.z+(-Math.cos(playerYaw))*5.8*dt;
