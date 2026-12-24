@@ -48,7 +48,7 @@ const SUPABASE_URL='https://itlbnqxmfsggimriwlgz.supabase.co';
 const SUPABASE_KEY='sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g';
 const $=id=>document.getElementById(id), menu=$('menu'),toastEl=$('toast');
 let supabase=null,user=null,channel=null,roomId=null,roomCode='',joined=false,remote=null,playing=false,energy=10,score=0;
-const keys={};let yaw=0,pitch=0,vy=0,last=0,remoteLast=0,sendClock=0;
+const keys={};let yaw=0,pitch=0,vy=0,last=0,remoteLast=0,sendClock=0,heartbeatClock=0;
 function toast(s){toastEl.textContent=s;toastEl.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>toastEl.classList.remove('show'),2500)}
 function fa(n){return String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d])}
 function setNet(s){$('netState').textContent=s}
@@ -96,7 +96,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last
 if(playing){let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);const l=Math.hypot(forward,side)||1;forward/=l;side/=l;const speed=7.2;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt,dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*speed*dt;const nx=THREE.MathUtils.clamp(player.x+dx,-55,55),nz=THREE.MathUtils.clamp(player.z+dz,-55,55);if(!blocked(nx,player.z))player.x=nx;if(!blocked(player.x,nz))player.z=nz;
 vy-=18*dt;camera.position.y=Math.max(1.7,camera.position.y+vy*dt);if(camera.position.y<=1.7)vy=0;camera.position.x=player.x;camera.position.z=player.z;camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
 tokens.forEach(t=>{if(t.visible){t.rotation.y+=dt*1.6;t.position.y=1.1+Math.sin(now*.002+t.position.x)*.18;if(t.position.distanceTo(new THREE.Vector3(player.x,1.5,player.z))<1.35){t.visible=false;score++;energy=Math.min(10,energy+1);updateHud();if(channel)channel.send({type:'broadcast',event:'score',payload:{id:user.id}})}}});
-sendClock+=dt;if(channel&&sendClock>.1){sendClock=0;channel.send({type:'broadcast',event:'state',payload:{id:user.id,x:player.x,z:player.z,yaw,score,energy}});roomRpc('pmar_heartbeat',{}).catch(()=>{})}
+sendClock+=dt;heartbeatClock+=dt;if(channel&&sendClock>.1){sendClock=0;channel.send({type:'broadcast',event:'state',payload:{id:user.id,x:player.x,z:player.z,yaw,score,energy}})}if(channel&&heartbeatClock>5){heartbeatClock=0;roomRpc('pmar_heartbeat',{}).catch(()=>{})}
 if(remote&&now-remoteLast>6000)remote.visible=false;
 }
 camera.position.x=playing?player.x:0;camera.position.z=playing?player.z:12;camera.rotation.order='YXZ';if(!playing){camera.rotation.y=now*.00005;camera.rotation.x=0}
