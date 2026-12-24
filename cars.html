@@ -14,12 +14,12 @@ button{border:0;border-radius:12px;padding:13px 28px;background:linear-gradient(
 </style></head><body>
 <div id="game"></div><div id="hud">
 <div id="brand" class="p">PMAR WORLD · OPEN CITY</div>
-<div id="speedbox" class="p">سرعت<br><span id="speed">000</span> <small>KM/H</small><br><span id="gear">دنده: N</span></div>
+<div id="speedbox" class="p">سرعت<br><span id="speed">000</span> <small>KM/H</small><br><span id="gear">دنده: N</span><br><small id="carNetState">آفلاین</small><br><small id="carPlayers">۱ راننده</small></div>
 <div id="help" class="p">WASD حرکت / رانندگی · E ورود یا خروج از ماشین<br>Space ترمز دستی · R باران · کشیدن ماوس: دوربین<br>حالت پیاده: F شلیک انرژی · 1/2/3 تغییر ابزار</div><div id="combatHud" class="p" style="top:125px;right:16px;text-align:right;pointer-events:none">ابزار انرژی: <b id="weaponName">پالس آبی</b><br>امتیاز تمرین: <b id="targetScore">۰</b></div><div id="crosshair" style="position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px;pointer-events:none;z-index:2;color:#8ff;font-size:22px;text-align:center;line-height:16px;text-shadow:0 0 8px #000">+</div>
 <div id="mission" class="p">آزادی در شهر<br><span style="color:#8ce5ef">ترافیک و شهر زنده را کشف کن</span></div></div>
 <div style="position:fixed;bottom:4px;right:8px;z-index:2;color:#ffffff99;font:10px Tahoma;pointer-events:none">BMW M4 Competition model: SRT Performance · CC BY 4.0</div>
 <div id="career"><div class="p"><div>💰 موجودی: <span id="money">۱۰۰۰</span> $</div><div>🚨 وضعیت پلیس: <span id="wanted">☆☆☆☆☆</span></div><div id="jobtext">شغلی انتخاب کن و درآمد داشته باش.</div><button id="taxi">شروع شغل تاکسی</button><button id="courier">شروع شغل پیک</button><button id="chase">تمرین تعقیب پلیس</button></div></div>
-<div id="start"><div class="card"><h1>PMAR WORLD</h1><p>نسخهٔ رانندگی سه‌بعدی<br>برای شروع وارد شهر شو.</p><button id="play">شروع رانندگی</button><p id="error"></p></div></div>
+<div id="start"><div class="card"><h1>PMAR CARS · ONLINE</h1><p>اتاق خصوصی بساز و کد دعوت را برای دوستت بفرست، یا با کد او وارد شو.</p><input id="carNickname" maxlength="24" placeholder="نام نمایشی" value="راننده"><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="carCreate">ساخت اتاق</button><button id="carJoinToggle" type="button">ورود با کد</button><button id="play" type="button">بازی تک‌نفره</button></div><div id="carJoinBox" style="display:none"><input id="carCodeInput" maxlength="6" placeholder="کد ۶ کاراکتری"><button id="carJoin">ورود به اتاق</button></div><div id="carRoomBox" style="display:none"><p>کد دعوت:</p><div id="carRoomCode" style="font-size:26px;letter-spacing:5px;color:#9df2c5;font-weight:bold"></div><p id="carRoomStatus">منتظر بازیکن دوم...</p><button id="carStart">ورود به شهر</button></div><p id="error"></p><p style="font-size:11px">برای بازی آنلاین، اینترنت و ورود ناشناس Supabase لازم است.</p></div></div>
 <script type="module">
 const errorBox=document.querySelector('#error');
 try{
@@ -218,6 +218,31 @@ try{
 
  for(const x of [-.72,.72]){const h=new THREE.Mesh(new THREE.BoxGeometry(.48,.16,.08),new THREE.MeshBasicMaterial({color:0xd9f4ff}));h.position.set(x,.95,-2.29);car.add(h);const t=new THREE.Mesh(new THREE.BoxGeometry(.5,.15,.08),new THREE.MeshBasicMaterial({color:0xff3024}));t.position.set(x,.95,2.29);car.add(t)}
  car.position.set(0,CAR_RIDE_HEIGHT,8);
+  const remoteCar=new THREE.Group();scene.add(remoteCar);remoteCar.visible=false;
+  const remotePaint=new THREE.MeshPhysicalMaterial({color:0xd08b28,metalness:.58,roughness:.24,clearcoat:.8});
+  const remoteGlass=new THREE.MeshStandardMaterial({color:0x183342,metalness:.25,roughness:.18});
+  const remoteTire=new THREE.MeshStandardMaterial({color:0x101214,roughness:.95});
+  const remoteBody=new THREE.Mesh(new THREE.BoxGeometry(2.18,.72,4.5),remotePaint);remoteBody.position.y=.83;remoteCar.add(remoteBody);
+  const remoteCabin=new THREE.Mesh(new THREE.BoxGeometry(1.75,.78,2.1),remoteGlass);remoteCabin.position.set(0,1.48,-.18);remoteCar.add(remoteCabin);
+  for(const sx of [-1,1])for(const sz of [-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.3,20),remoteTire);w.rotation.z=Math.PI/2;w.position.set(sx*1.12,.5,sz*1.48);remoteCar.add(w);}
+  let carUser=null,carChannel=null,carRoomId=null,carRoomCode='',carJoined=false,carRemoteLast=0,carSendClock=0,carHeartbeatClock=0;
+  const carToast=msg=>{document.querySelector('#error').textContent=msg;};
+  async function carClient(){if(!window.__pmarCarClient){const mod=await import('https://esm.sh/@supabase/supabase-js@2');window.__pmarCarClient=mod.createClient('https://itlbnqxmfsggimriwlgz.supabase.co','sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g',{auth:{persistSession:true,autoRefreshToken:true}});}return window.__pmarCarClient;}
+  async function carEnsureUser(){const c=await carClient();const {data:{session}}=await c.auth.getSession();if(session){carUser=session.user;return;}const {data,error}=await c.auth.signInAnonymously();if(error)throw new Error(error.message);carUser=data.user;}
+  async function carConnectRoom(){const c=await carClient();carChannel=c.channel('pmar-room:'+carRoomId,{config:{private:true,presence:{key:carUser.id},broadcast:{ack:true}}});
+   carChannel.on('presence',{event:'sync'},()=>{const count=Object.keys(carChannel.presenceState()).length;document.querySelector('#carPlayers').textContent=count+' / ۲ راننده';document.querySelector('#carRoomStatus').textContent=count>=2?'دو راننده متصل‌اند؛ آمادهٔ رانندگی!':'منتظر بازیکن دوم...';});
+   carChannel.on('broadcast',{event:'car_state'},({payload})=>{if(!payload||payload.id===carUser.id)return;remoteCar.visible=true;remoteCar.position.set(Number(payload.x)||0,CAR_RIDE_HEIGHT,Number(payload.z)||0);remoteCar.rotation.y=Number(payload.heading)||0;carRemoteLast=performance.now();});
+   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('اتصال اتاق طول کشید؛ دوباره تلاش کن.')),12000);carChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){clearTimeout(timer);await carChannel.track({id:carUser.id,name:document.querySelector('#carNickname').value.trim()||'راننده',online:true});resolve();}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){clearTimeout(timer);reject(new Error('اتصال آنلاین ناموفق بود؛ تنظیمات Realtime را بررسی کن.'));}});});
+   carJoined=true;document.querySelector('#carNetState').textContent='آنلاین · '+carRoomCode;document.querySelector('#carRoomBox').style.display='block';document.querySelector('#carRoomCode').textContent=carRoomCode;
+  }
+  async function carCreateRoom(){try{document.querySelector('#carCreate').disabled=true;await carEnsureUser();const c=await carClient();const {data,error}=await c.rpc('pmar_create_room',{p_display_name:document.querySelector('#carNickname').value.trim()||'راننده'});if(error)throw error;carRoomId=data.room_id;carRoomCode=data.code;await carConnectRoom();document.querySelector('#carJoinBox').style.display='none';document.querySelector('#carRoomBox').style.display='block';}catch(e){carToast('خطا: '+(e.message||e));}finally{document.querySelector('#carCreate').disabled=false;}}
+  async function carJoinRoom(){try{document.querySelector('#carJoin').disabled=true;await carEnsureUser();const code=document.querySelector('#carCodeInput').value.trim().toUpperCase();if(!/^[A-F0-9]{6}$/.test(code))throw new Error('کد باید ۶ کاراکتر باشد.');const c=await carClient();const {data,error}=await c.rpc('pmar_join_room',{p_code:code,p_display_name:document.querySelector('#carNickname').value.trim()||'راننده'});if(error)throw error;carRoomId=data.room_id;carRoomCode=data.code;await carConnectRoom();document.querySelector('#carJoinBox').style.display='none';document.querySelector('#carRoomBox').style.display='block';}catch(e){carToast('خطا: '+(e.message||e));}finally{document.querySelector('#carJoin').disabled=false;}}
+  document.querySelector('#carCreate').onclick=carCreateRoom;
+  document.querySelector('#carJoinToggle').onclick=()=>{const b=document.querySelector('#carJoinBox');b.style.display=b.style.display==='none'?'block':'none';};
+  document.querySelector('#carJoin').onclick=carJoinRoom;
+  document.querySelector('#carStart').onclick=()=>{document.querySelector('#start').style.display='none';};
+  addEventListener('pagehide',()=>{if(carChannel)carClient().then(c=>c.removeChannel(carChannel));});
+
 
  // Load a real BMW M4 Competition GLB model (CC BY 4.0; attribution below)
  // Keep the existing car root so driving physics, camera, and missions remain connected.
@@ -359,7 +384,7 @@ try{
  addEventListener('keyup',e=>keys[e.code]=false);
  renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY});addEventListener('pointerup',()=>drag=false);
  addEventListener('pointermove',e=>{if(drag){camYaw-=(e.clientX-lastX)*.004;camPitch=Math.max(-.05,Math.min(.7,camPitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY}});
- document.querySelector('#play').onclick=()=>{document.querySelector('#start').style.display='none'};
+ document.querySelector('#play').onclick=()=>{document.querySelector('#start').style.display='none';};
  function addBoxCollider(object,padding=0.65){
   object.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(object);
@@ -480,6 +505,8 @@ try{
   for(const p of walkers){p.mesh.position.x+=p.direction*p.speed*dt;p.mesh.position.z=p.row+Math.sin(performance.now()*.0015+p.phase)*.28;if(p.mesh.position.x>540)p.mesh.position.x=-540;if(p.mesh.position.x< -540)p.mesh.position.x=540;p.mesh.rotation.y=p.direction>0?-Math.PI/2:Math.PI/2;if(p.model){p.model.position.copy(p.mesh.position);p.model.rotation.y=p.mesh.rotation.y;}}
   const gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
   const eNow=!!keys.KeyE;if(eNow&&!lastE){
+   if(carChannel&&inCar){carSendClock+=dt;carHeartbeatClock+=dt;if(carSendClock>=.1){carSendClock=0;carChannel.send({type:'broadcast',event:'car_state',payload:{id:carUser.id,x:car.position.x,z:car.position.z,heading,speed}});}if(carHeartbeatClock>=5){carHeartbeatClock=0;carClient().then(c=>c.rpc('pmar_heartbeat')).catch(()=>{});}}
+   if(remoteCar.visible&&performance.now()-carRemoteLast>6000)remoteCar.visible=false;
    const actor=inCar?car.position:player.position;
    if(job&&jobStage===0&&near(actor,pickupPos,8)){jobStage=1;passenger.visible=false;const dest=job==='taxi'?taxiDrop:courierDrop;jobMarker.position.set(dest.x,.35,dest.z);jobEl.textContent='به مقصد نشان سبز برو و E بزن.';}
    else if(job&&jobStage===1&&near(actor,job==='taxi'?taxiDrop:courierDrop,9)){finishJob();}
