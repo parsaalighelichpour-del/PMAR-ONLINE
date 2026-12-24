@@ -10,10 +10,10 @@
 h1{font-size:34px;letter-spacing:3px;margin:0 0 12px}p{line-height:1.9;color:#c5dbe2}
 button{border:0;border-radius:12px;padding:13px 28px;background:linear-gradient(90deg,#4ac5d8,#69e0c3);font-weight:bold;font-size:15px;cursor:pointer;color:#06202a}
 #error{color:#ffb5a8;font-size:12px;direction:ltr;overflow-wrap:anywhere}
-#career{position:fixed;top:82px;left:16px;z-index:3;pointer-events:auto;width:220px}#career .p{position:static;margin-bottom:8px}#career button{width:100%;margin-top:6px;padding:9px 10px;font-size:12px}#money{color:#9df2c5;font-weight:bold;font-size:18px}#wanted{color:#ffd36b;font-size:16px}#jobtext{font-size:12px;line-height:1.8;color:#d9edf2}
+#minimap{position:fixed;top:108px;right:16px;width:174px;height:174px;padding:7px;z-index:3;background:#071722dc;border:1px solid #ffffff55;border-radius:16px;box-shadow:0 8px 26px #0007;backdrop-filter:blur(8px);pointer-events:none}#minimap canvas{width:100%;height:100%;display:block;border-radius:10px}#minimapLegend{font:10px Tahoma;color:#e8f4f6;display:flex;justify-content:space-around;margin-top:3px}#career{position:fixed;top:82px;left:16px;z-index:3;pointer-events:auto;width:220px}#career .p{position:static;margin-bottom:8px}#career button{width:100%;margin-top:6px;padding:9px 10px;font-size:12px}#money{color:#9df2c5;font-weight:bold;font-size:18px}#wanted{color:#ffd36b;font-size:16px}#jobtext{font-size:12px;line-height:1.8;color:#d9edf2}
 </style></head><body>
 <div id="game"></div><div id="hud">
-<div id="brand" class="p">PMAR WORLD · OPEN CITY</div>
+<div id="brand" class="p">PMAR WORLD · OPEN CITY</div><div id="minimap"><canvas id="minimapCanvas" width="320" height="320"></canvas><div id="minimapLegend"><span>🟢 شما</span><span>🔵 دوست</span></div></div>
 <div id="speedbox" class="p">سرعت<br><span id="speed">000</span> <small>KM/H</small><br><span id="gear">دنده: N</span><br><small id="carNetState">آفلاین</small><br><small id="carPlayers">۱ راننده</small></div>
 <div id="help" class="p">WASD حرکت / رانندگی · E ورود یا خروج از ماشین<br>Space ترمز دستی · R باران · کشیدن ماوس: دوربین<br>حالت پیاده: F شلیک انرژی · 1/2/3 تغییر ابزار</div><div id="combatHud" class="p" style="top:125px;right:16px;text-align:right;pointer-events:none">ابزار انرژی: <b id="weaponName">پالس آبی</b><br>امتیاز تمرین: <b id="targetScore">۰</b></div><div id="crosshair" style="position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px;pointer-events:none;z-index:2;color:#8ff;font-size:22px;text-align:center;line-height:16px;text-shadow:0 0 8px #000">+</div>
 <div id="mission" class="p">آزادی در شهر<br><span style="color:#8ce5ef">ترافیک و شهر زنده را کشف کن</span></div></div>
@@ -225,13 +225,13 @@ try{
   const remoteBody=new THREE.Mesh(new THREE.BoxGeometry(2.18,.72,4.5),remotePaint);remoteBody.position.y=.83;remoteCar.add(remoteBody);
   const remoteCabin=new THREE.Mesh(new THREE.BoxGeometry(1.75,.78,2.1),remoteGlass);remoteCabin.position.set(0,1.48,-.18);remoteCar.add(remoteCabin);
   for(const sx of [-1,1])for(const sz of [-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.3,20),remoteTire);w.rotation.z=Math.PI/2;w.position.set(sx*1.12,.5,sz*1.48);remoteCar.add(w);}
-  let carUser=null,carChannel=null,carRoomId=null,carRoomCode='',carJoined=false,carRemoteLast=0,carSendClock=0,carHeartbeatClock=0;
+  let carUser=null,carChannel=null,carRoomId=null,carRoomCode='',carJoined=false,carRemoteLast=0,carSendClock=0,carHeartbeatClock=0;let remoteMapX=0,remoteMapZ=0,remoteHasPosition=false;
   const carToast=msg=>{document.querySelector('#error').textContent=msg;};
   async function carClient(){if(!window.__pmarCarClient){const mod=await import('https://esm.sh/@supabase/supabase-js@2');window.__pmarCarClient=mod.createClient('https://itlbnqxmfsggimriwlgz.supabase.co','sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g',{auth:{persistSession:true,autoRefreshToken:true}});}return window.__pmarCarClient;}
   async function carEnsureUser(){const c=await carClient();const {data:{session}}=await c.auth.getSession();if(session){carUser=session.user;return;}const {data,error}=await c.auth.signInAnonymously();if(error)throw new Error(error.message);carUser=data.user;}
   async function carConnectRoom(){const c=await carClient();carChannel=c.channel('pmar-room:'+carRoomId,{config:{private:true,presence:{key:carUser.id},broadcast:{ack:true}}});
    carChannel.on('presence',{event:'sync'},()=>{const count=Object.keys(carChannel.presenceState()).length;document.querySelector('#carPlayers').textContent=count+' / ۲ راننده';document.querySelector('#carRoomStatus').textContent=count>=2?'دو راننده متصل‌اند؛ آمادهٔ رانندگی!':'منتظر بازیکن دوم...';});
-   carChannel.on('broadcast',{event:'car_state'},({payload})=>{if(!payload||payload.id===carUser.id)return;remoteCar.visible=true;remoteCar.position.set(Number(payload.x)||0,CAR_RIDE_HEIGHT,Number(payload.z)||0);remoteCar.rotation.y=Number(payload.heading)||0;carRemoteLast=performance.now();});
+   carChannel.on('broadcast',{event:'car_state'},({payload})=>{if(!payload||payload.id===carUser.id)return;remoteMapX=Number(payload.x)||0;remoteMapZ=Number(payload.z)||0;remoteHasPosition=true;if(payload.inCar){remoteCar.visible=true;remoteCar.position.set(remoteMapX,CAR_RIDE_HEIGHT,remoteMapZ);remoteCar.rotation.y=Number(payload.heading)||0;}else remoteCar.visible=false;carRemoteLast=performance.now();});
    await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('اتصال اتاق طول کشید؛ دوباره تلاش کن.')),12000);carChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){clearTimeout(timer);await carChannel.track({id:carUser.id,name:document.querySelector('#carNickname').value.trim()||'راننده',online:true});resolve();}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){clearTimeout(timer);reject(new Error('اتصال آنلاین ناموفق بود؛ تنظیمات Realtime را بررسی کن.'));}});});
    carJoined=true;document.querySelector('#carNetState').textContent='آنلاین · '+carRoomCode;document.querySelector('#carRoomBox').style.display='block';document.querySelector('#carRoomCode').textContent=carRoomCode;
   }
@@ -494,7 +494,19 @@ try{
    });
   }catch(err){console.warn('PMAR pedestrian GLB unavailable; built-in pedestrians remain.',err);}
  })();
- function update(dt){
+ 
+  const miniCtx=document.querySelector('#minimapCanvas').getContext('2d');
+  function drawMinimap(px,pz,yaw){
+   const c=miniCtx,w=320,h=320,scale=320/600;c.clearRect(0,0,w,h);c.fillStyle='#203b36';c.fillRect(0,0,w,h);
+   c.strokeStyle='#68757a';c.lineWidth=13;
+   for(const p of [-240,-120,0,120,240]){const x=(p+300)*scale,z=(p+300)*scale;c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke();}
+   c.strokeStyle='#d2d7d2';c.lineWidth=1.5;
+   for(const p of [-240,-120,0,120,240]){const x=(p+300)*scale,z=(p+300)*scale;c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();c.beginPath();c.moveTo(0,z);c.lineTo(w,z);c.stroke();}
+   const dot=(x,z,color,angle,size)=>{const xx=Math.max(8,Math.min(312,(x+300)*scale)),zz=Math.max(8,Math.min(312,(z+300)*scale));c.save();c.translate(xx,zz);c.rotate(-angle);c.fillStyle=color;c.strokeStyle='#07131b';c.lineWidth=3;c.beginPath();c.moveTo(0,-size);c.lineTo(size*.72,size);c.lineTo(0,size*.55);c.lineTo(-size*.72,size);c.closePath();c.fill();c.stroke();c.restore();};
+   dot(px,pz,'#59f59a',yaw,10);
+   if(carJoined&&remoteHasPosition)dot(remoteMapX,remoteMapZ,'#55c8ff',0,9);
+  }
+  function update(dt){
   // Fixed bright daytime mode: clear blue sky, strong sun and crisp daylight.
   const daylight=1;scene.background.set(0x8fc7e8);scene.fog.color.set(0x8fc7e8);scene.fog.density=.00034;sun.intensity=3.35;sun.position.set(-85,190,65);fillLight.intensity=1.05;renderer.toneMappingExposure=1.18;
   const rainKey=!!keys.KeyR;if(rainKey&&!lastRainKey){rainOn=!rainOn;rain.visible=rainOn;jobEl.textContent=rainOn?'باران روشن شد.':'باران خاموش شد.';}lastRainKey=rainKey;if(rainOn){rain.position.set(camera.position.x,0,camera.position.z);const arr=rainGeo.attributes.position.array;for(let i=0;i<rainCount;i++){arr[i*3+1]-=dt*34;if(arr[i*3+1]<0){arr[i*3+1]=35+Math.random()*10;arr[i*3]=(Math.random()-.5)*95;arr[i*3+2]=(Math.random()-.5)*95;}}rainGeo.attributes.position.needsUpdate=true;}
@@ -505,9 +517,11 @@ try{
   for(const p of walkers){p.mesh.position.x+=p.direction*p.speed*dt;p.mesh.position.z=p.row+Math.sin(performance.now()*.0015+p.phase)*.28;if(p.mesh.position.x>540)p.mesh.position.x=-540;if(p.mesh.position.x< -540)p.mesh.position.x=540;p.mesh.rotation.y=p.direction>0?-Math.PI/2:Math.PI/2;if(p.model){p.model.position.copy(p.mesh.position);p.model.rotation.y=p.mesh.rotation.y;}}
   const gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
   const eNow=!!keys.KeyE;if(eNow&&!lastE){
-   if(carChannel&&inCar){carSendClock+=dt;carHeartbeatClock+=dt;if(carSendClock>=.1){carSendClock=0;carChannel.send({type:'broadcast',event:'car_state',payload:{id:carUser.id,x:car.position.x,z:car.position.z,heading,speed}});}if(carHeartbeatClock>=5){carHeartbeatClock=0;carClient().then(c=>c.rpc('pmar_heartbeat')).catch(()=>{});}}
-   if(remoteCar.visible&&performance.now()-carRemoteLast>6000)remoteCar.visible=false;
    const actor=inCar?car.position:player.position;
+   if(carChannel){carSendClock+=dt;carHeartbeatClock+=dt;if(carSendClock>=.1){carSendClock=0;carChannel.send({type:'broadcast',event:'car_state',payload:{id:carUser.id,x:actor.x,z:actor.z,heading:inCar?heading:playerYaw,speed,inCar}});}if(carHeartbeatClock>=5){carHeartbeatClock=0;carClient().then(c=>c.rpc('pmar_heartbeat')).catch(()=>{});}}
+   if(remoteCar.visible&&performance.now()-carRemoteLast>6000)remoteCar.visible=false;
+   drawMinimap(actor.x,actor.z,inCar?heading:playerYaw);
+
    if(job&&jobStage===0&&near(actor,pickupPos,8)){jobStage=1;passenger.visible=false;const dest=job==='taxi'?taxiDrop:courierDrop;jobMarker.position.set(dest.x,.35,dest.z);jobEl.textContent='به مقصد نشان سبز برو و E بزن.';}
    else if(job&&jobStage===1&&near(actor,job==='taxi'?taxiDrop:courierDrop,9)){finishJob();}
    else if(inCar){inCar=false;player.position.set(car.position.x+Math.cos(heading)*3.2,WALK_Y,car.position.z-Math.sin(heading)*3.2);playerYaw=heading;player.visible=true;speed*=.15}else{const dx=player.position.x-car.position.x,dz=player.position.z-car.position.z;if(Math.hypot(dx,dz)<5.5&&Math.abs(speed)<2){inCar=true;player.visible=false;speed=0}}}lastE=eNow;
