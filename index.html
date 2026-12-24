@@ -161,12 +161,22 @@ try{
     model.updateMatrixWorld(true);
     model.traverse(o=>{
      if(o.isMesh){
-      o.castShadow=false;o.receiveShadow=false;
+      o.castShadow=true;o.receiveShadow=true;
       if(o.material){
        const mats=Array.isArray(o.material)?o.material:[o.material];
        for(const m of mats){
-        if(m.roughness!==undefined)m.roughness=Math.min(m.roughness,.72);
-        if(m.metalness!==undefined)m.metalness=Math.max(m.metalness,.12);
+        const tag=((o.name||'')+' '+(m.name||'')).toLowerCase();
+        if(/tire|tyre|rubber|لاستیک/.test(tag)){
+         if(m.roughness!==undefined)m.roughness=.92;
+         if(m.metalness!==undefined)m.metalness=0;
+        }else if(/glass|window|windshield|شیشه/.test(tag)){
+         if(m.roughness!==undefined)m.roughness=.16;
+         if(m.metalness!==undefined)m.metalness=.12;
+        }else{
+         if(m.roughness!==undefined)m.roughness=Math.min(m.roughness,.34);
+         if(m.metalness!==undefined)m.metalness=Math.max(m.metalness,.24);
+        }
+        if(m.needsUpdate!==undefined)m.needsUpdate=true;
        }
       }
      }
