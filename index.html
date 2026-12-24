@@ -413,12 +413,41 @@ try{
   walker.position.set(-510+(i*67)%1020,.0,row+side*19);
   walkers.push({mesh:walker,direction:i%2===0?1:-1,speed:1.0+(i%3)*.25,row:row+side*19,phase:i*.7});
  }
+
+ // Replace placeholder pedestrians with rigged, animated GLB civilians (CC BY 4.0).
+ const walkerMixers=[];
+ (async()=>{
+  try{
+   const [{GLTFLoader},{SkeletonUtils}]=await Promise.all([
+    import('https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js?bundle'),
+    import('https://esm.sh/three@0.160.0/examples/jsm/utils/SkeletonUtils.js?bundle')
+   ]);
+   const loader=new GLTFLoader();
+   const urls=['https://models.vinish.dev/people/casual-man.glb','https://models.vinish.dev/people/business-man.glb'];
+   const sources=await Promise.all(urls.map(url=>loader.loadAsync(url)));
+   walkers.forEach((p,i)=>{
+    const source=sources[i% sources.length];
+    const model=SkeletonUtils.clone(source.scene);
+    model.scale.setScalar(1.02);
+    model.rotation.y=Math.PI;
+    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    p.mesh.visible=false;
+    p.mesh.parent.add(model);
+    const mixer=new THREE.AnimationMixer(model);
+    const walk=source.animations.find(a=>/walk/i.test(a.name));
+    const idle=source.animations.find(a=>/idle/i.test(a.name));
+    if(walk)mixer.clipAction(walk).play();else if(idle)mixer.clipAction(idle).play();
+    walkerMixers.push(mixer);
+    p.model=model;
+   });
+  }catch(err){console.warn('PMAR pedestrian GLB loading failed; fallback pedestrians remain visible.',err);}
+ })();
  function update(dt){
   // Fixed bright daytime mode: clear blue sky, strong sun and crisp daylight.
   const daylight=1;scene.background.set(0x8fc7e8);scene.fog.color.set(0x8fc7e8);scene.fog.density=.00034;sun.intensity=3.35;sun.position.set(-85,190,65);fillLight.intensity=1.05;renderer.toneMappingExposure=1.18;
   const rainKey=!!keys.KeyR;if(rainKey&&!lastRainKey){rainOn=!rainOn;rain.visible=rainOn;jobEl.textContent=rainOn?'باران روشن شد.':'باران خاموش شد.';}lastRainKey=rainKey;if(rainOn){rain.position.set(camera.position.x,0,camera.position.z);const arr=rainGeo.attributes.position.array;for(let i=0;i<rainCount;i++){arr[i*3+1]-=dt*34;if(arr[i*3+1]<0){arr[i*3+1]=35+Math.random()*10;arr[i*3]=(Math.random()-.5)*95;arr[i*3+2]=(Math.random()-.5)*95;}}rainGeo.attributes.position.needsUpdate=true;}
 
-  // Move ambient traffic along the city grid and keep it inside the playable district.
+  for(const mixer of walkerMixers)mixer.update(dt);\n  // Move ambient traffic along the city grid and keep it inside the playable district.
   for(const v of trafficCars){v.mesh.position.x+=v.direction*v.speed*dt;if(v.mesh.position.x>570)v.mesh.position.x=-570;if(v.mesh.position.x< -570)v.mesh.position.x=570;}
   for(const p of walkers){p.mesh.position.x+=p.direction*p.speed*dt;p.mesh.position.z=p.row+Math.sin(performance.now()*.0015+p.phase)*.28;if(p.mesh.position.x>540)p.mesh.position.x=-540;if(p.mesh.position.x< -540)p.mesh.position.x=540;p.mesh.rotation.y=p.direction>0?-Math.PI/2:Math.PI/2;}
   const gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
