@@ -60,7 +60,7 @@ try{
     load('comercial/restaurante.glb'),load('vegetacao/ipe_amarelo.glb'),load('mobiliario/poste_luz.glb')
    ]);
    const tileScale=18, roadRoot=new THREE.Group();scene.add(roadRoot);
-   const addTile=(src,x,z,rot=0)=>{const m=src.clone(true);m.position.set(x,0,z);m.rotation.y=rot;m.scale.setScalar(tileScale);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map)o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();}});roadRoot.add(m);return m};
+   const addTile=(src,x,z,rot=0)=>{const m=src.clone(true);m.position.set(x,0,z);m.rotation.y=rot;m.scale.setScalar(tileScale);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map){o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();o.material.map.minFilter=THREE.LinearMipmapLinearFilter;}if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat.roughness!==undefined)mat.roughness=Math.max(.48,mat.roughness);mat.needsUpdate=true;}}}});roadRoot.add(m);return m};
    const roads=[-180,0,180], positions=[];for(let p=-270;p<=270;p+=36)positions.push(p);
    for(const x of roads)for(const z of positions){
     if(roads.some(v=>Math.abs(v-z)<.1))continue;
@@ -75,10 +75,10 @@ try{
    let lot=0;
    for(const x of [-270,-90,90,270])for(const z of [-270,-90,90,270]){
     const src=buildingModels[lot%buildingModels.length],a=src.clone(true);
-    a.scale.setScalar(18);a.position.set(x+(lot%2?25:-25),0,z+(lot%3?22:-22));a.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map)o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();}});scene.add(a);
+    a.scale.setScalar(18);a.position.set(x+(lot%2?25:-25),0,z+(lot%3?22:-22));a.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map){o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();o.material.map.minFilter=THREE.LinearMipmapLinearFilter;}if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat.roughness!==undefined)mat.roughness=Math.min(.82,Math.max(.38,mat.roughness));if(mat.metalness!==undefined)mat.metalness=Math.min(.18,mat.metalness);mat.needsUpdate=true;}}}});scene.add(a);
     addBoxCollider(a,1.1);
     lot++;
-    if(lot%4===0){const b=station.clone(true);b.scale.setScalar(14);b.position.set(x+(lot%2?-28:28),0,z+(lot%2?25:-25));b.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map)o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();}});scene.add(b);
+    if(lot%4===0){const b=station.clone(true);b.scale.setScalar(14);b.position.set(x+(lot%2?-28:28),0,z+(lot%2?25:-25));b.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material?.map)o.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const mat of mats){if(mat.roughness!==undefined)mat.roughness=.58;mat.needsUpdate=true;}}}});scene.add(b);
      addBoxCollider(b,1.1)}
    }
    for(let i=0;i<24;i++){
@@ -199,11 +199,27 @@ try{
  // Playable third-person character and vehicle enter/exit
  const WALK_Y=.28; // lift the character onto the road surface
  const player=new THREE.Group();scene.add(player);
- const skin=M(0xc58f6b,.8),shirt=M(0x263e58,.72),pants=M(0x20252c,.85),shoe=M(0x111416,.65);
- const sphere=(r,mat,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);o.position.set(x,y,z);o.castShadow=true;player.add(o);return o};
- const limb=(r1,r2,len,mat,x,y,z)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,12),mat);o.position.set(x,y,z);o.castShadow=true;player.add(o);return o};
- sphere(.19,skin,0,1.66,0);const torso=limb(.25,.32,.65,shirt,0,1.12,0);
- for(const side of [-1,1]){limb(.105,.12,.58,shirt,side*.34,1.12,0);sphere(.11,skin,side*.34,.79,0);limb(.13,.16,.68,pants,side*.14,.48,0);box(.29,.13,.43,shoe,side*.14,.12,-.06,player)}
+ const skin=M(0xc58f6b,.72),shirt=M(0x263e58,.66),pants=M(0x20252c,.78),shoe=M(0x111416,.58),hair=M(0x171b22,.88),jacket=M(0x38536b,.62),accent=M(0xd0a75c,.45,.25);
+ const humanPart=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;player.add(o);return o};
+ const sphere=(r,mat,x,y,z)=>humanPart(new THREE.SphereGeometry(r,24,18),mat,x,y,z);
+ const capsule=(radius,length,mat,x,y,z,rz=0)=>humanPart(new THREE.CapsuleGeometry(radius,length,6,16),mat,x,y,z,0,0,rz);
+ // More detailed stylized city pedestrian: layered jacket, collar, neck, hair, face and articulated limbs.
+ capsule(.235,.34,jacket,0,1.12,0);
+ humanPart(new THREE.BoxGeometry(.24,.12,.18),shirt,0,1.38,-.015);
+ humanPart(new THREE.CylinderGeometry(.075,.085,.13,16),skin,0,1.43,0);
+ sphere(.185,skin,0,1.66,0);
+ humanPart(new THREE.SphereGeometry(.19,24,16,0,Math.PI*2,0,Math.PI*.52),hair,0,1.72,-.018);
+ for(const side of [-1,1]){
+  sphere(.035,skin,side*.18,1.64,0);
+  sphere(.022,M(0x18232c,.4),side*.068,1.68,-.165);
+  capsule(.085,.42,shirt,side*.31,1.12,0,side*.12);
+  sphere(.075,skin,side*.36,.86,-.015);
+  capsule(.105,.42,pants,side*.135,.48,0,side*.025);
+  humanPart(new THREE.BoxGeometry(.25,.13,.39),shoe,side*.14,.12,-.055);
+  humanPart(new THREE.BoxGeometry(.045,.42,.045),accent,side*.17,1.12,-.135);
+ }
+ humanPart(new THREE.BoxGeometry(.34,.42,.16),M(0x182b3a,.82),0,1.08,.22);
+ humanPart(new THREE.BoxGeometry(.11,.08,.08),accent,0,1.3,-.13);
  player.position.set(3.2,WALK_Y,8);player.visible=false;
  // Fictional arcade training mode: energy tools can tag floating robot targets only.
  const arcadeWeapons=[
