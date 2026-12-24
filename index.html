@@ -447,7 +447,8 @@ try{
   const daylight=1;scene.background.set(0x8fc7e8);scene.fog.color.set(0x8fc7e8);scene.fog.density=.00034;sun.intensity=3.35;sun.position.set(-85,190,65);fillLight.intensity=1.05;renderer.toneMappingExposure=1.18;
   const rainKey=!!keys.KeyR;if(rainKey&&!lastRainKey){rainOn=!rainOn;rain.visible=rainOn;jobEl.textContent=rainOn?'باران روشن شد.':'باران خاموش شد.';}lastRainKey=rainKey;if(rainOn){rain.position.set(camera.position.x,0,camera.position.z);const arr=rainGeo.attributes.position.array;for(let i=0;i<rainCount;i++){arr[i*3+1]-=dt*34;if(arr[i*3+1]<0){arr[i*3+1]=35+Math.random()*10;arr[i*3]=(Math.random()-.5)*95;arr[i*3+2]=(Math.random()-.5)*95;}}rainGeo.attributes.position.needsUpdate=true;}
 
-  for(const mixer of walkerMixers)mixer.update(dt);\n  // Move ambient traffic along the city grid and keep it inside the playable district.
+  for(const mixer of walkerMixers)mixer.update(dt);
+  // Move ambient traffic along the city grid and keep it inside the playable district.
   for(const v of trafficCars){v.mesh.position.x+=v.direction*v.speed*dt;if(v.mesh.position.x>570)v.mesh.position.x=-570;if(v.mesh.position.x< -570)v.mesh.position.x=570;}
   for(const p of walkers){p.mesh.position.x+=p.direction*p.speed*dt;p.mesh.position.z=p.row+Math.sin(performance.now()*.0015+p.phase)*.28;if(p.mesh.position.x>540)p.mesh.position.x=-540;if(p.mesh.position.x< -540)p.mesh.position.x=540;p.mesh.rotation.y=p.direction>0?-Math.PI/2:Math.PI/2;}
   const gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
