@@ -414,14 +414,70 @@ try{
   walkers.push({mesh:walker,direction:i%2===0?1:-1,speed:1.0+(i%3)*.25,row:row+side*19,phase:i*.7});
  }
 
+
+ // Load real 3D traffic vehicles and animated pedestrians asynchronously.
+ const pedestrianMixers=[];
+ (async()=>{
+  let LoaderClass,cloneSkeleton;
+  try{
+   const mods=await Promise.all([
+    import('https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js?bundle'),
+    import('https://esm.sh/three@0.160.0/examples/jsm/utils/SkeletonUtils.js?bundle')
+   ]);
+   LoaderClass=mods[0].GLTFLoader;cloneSkeleton=mods[1].clone;
+  }catch(err){console.warn('PMAR GLTF modules unavailable',err);return;}
+  try{
+   const loader=new LoaderClass();
+   const carSource=(await loader.loadAsync('https://cdn.jsdelivr.net/gh/lukaizj/car-mod-saas@main/public/models/bmw-m4.web.glb')).scene;
+   const carBounds=new THREE.Box3().setFromObject(carSource);
+   const carSize=carBounds.getSize(new THREE.Vector3());
+   const carScale=4.4/Math.max(carSize.x,carSize.z,.001);
+   trafficCars.forEach(v=>{
+    v.mesh.children.forEach(child=>child.visible=false);
+    const model=carSource.clone(true);
+    model.scale.setScalar(carScale);
+    if(carSize.x>carSize.z)model.rotation.y=Math.PI/2;
+    model.rotation.y+=Math.PI;
+    model.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(model);
+    const center=bounds.getCenter(new THREE.Vector3());
+    model.position.set(-center.x,-bounds.min.y,-center.z);
+    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    v.mesh.add(model);
+   });
+  }catch(err){console.warn('PMAR traffic GLB unavailable; built-in traffic remains.',err);}
+  try{
+   const loader=new LoaderClass();
+   const personUrl='https://www.innerscene.com/api/library/relaxed-walk-sam-3d-person-animated-732f1206/download';
+   const source=await loader.loadAsync(personUrl);
+   walkers.forEach(p=>{
+    const model=cloneSkeleton(source.scene);
+    const b=new THREE.Box3().setFromObject(model);
+    const size=b.getSize(new THREE.Vector3());
+    model.scale.setScalar(1.75/Math.max(size.y,.001));
+    model.updateMatrixWorld(true);
+    const fitted=new THREE.Box3().setFromObject(model);
+    const center=fitted.getCenter(new THREE.Vector3());
+    model.position.set(-center.x,-fitted.min.y,-center.z);
+    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    p.mesh.visible=false;
+    scene.add(model);
+    p.model=model;
+    const mixer=new THREE.AnimationMixer(model);
+    if(source.animations.length)mixer.clipAction(source.animations[0]).play();
+    pedestrianMixers.push(mixer);
+   });
+  }catch(err){console.warn('PMAR pedestrian GLB unavailable; built-in pedestrians remain.',err);}
+ })();
  function update(dt){
   // Fixed bright daytime mode: clear blue sky, strong sun and crisp daylight.
   const daylight=1;scene.background.set(0x8fc7e8);scene.fog.color.set(0x8fc7e8);scene.fog.density=.00034;sun.intensity=3.35;sun.position.set(-85,190,65);fillLight.intensity=1.05;renderer.toneMappingExposure=1.18;
   const rainKey=!!keys.KeyR;if(rainKey&&!lastRainKey){rainOn=!rainOn;rain.visible=rainOn;jobEl.textContent=rainOn?'باران روشن شد.':'باران خاموش شد.';}lastRainKey=rainKey;if(rainOn){rain.position.set(camera.position.x,0,camera.position.z);const arr=rainGeo.attributes.position.array;for(let i=0;i<rainCount;i++){arr[i*3+1]-=dt*34;if(arr[i*3+1]<0){arr[i*3+1]=35+Math.random()*10;arr[i*3]=(Math.random()-.5)*95;arr[i*3+2]=(Math.random()-.5)*95;}}rainGeo.attributes.position.needsUpdate=true;}
 
+  for(const mixer of pedestrianMixers)mixer.update(dt);
   // Move ambient traffic along the city grid and keep it inside the playable district.
   for(const v of trafficCars){v.mesh.position.x+=v.direction*v.speed*dt;if(v.mesh.position.x>570)v.mesh.position.x=-570;if(v.mesh.position.x< -570)v.mesh.position.x=570;}
-  for(const p of walkers){p.mesh.position.x+=p.direction*p.speed*dt;p.mesh.position.z=p.row+Math.sin(performance.now()*.0015+p.phase)*.28;if(p.mesh.position.x>540)p.mesh.position.x=-540;if(p.mesh.position.x< -540)p.mesh.position.x=540;p.mesh.rotation.y=p.direction>0?-Math.PI/2:Math.PI/2;}
+  for(const p of walkers){p.mesh.position.x+=p.direction*p.speed*dt;p.mesh.position.z=p.row+Math.sin(performance.now()*.0015+p.phase)*.28;if(p.mesh.position.x>540)p.mesh.position.x=-540;if(p.mesh.position.x< -540)p.mesh.position.x=540;p.mesh.rotation.y=p.direction>0?-Math.PI/2:Math.PI/2;if(p.model){p.model.position.copy(p.mesh.position);p.model.rotation.y=p.mesh.rotation.y;}}
   const gas=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
   const eNow=!!keys.KeyE;if(eNow&&!lastE){
    const actor=inCar?car.position:player.position;
