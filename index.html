@@ -240,7 +240,7 @@ try{
    if(!blockedAt(car.position.x,nextZ,2.35))car.position.z=nextZ;else speed=0;
    car.position.y=CAR_RIDE_HEIGHT;
   }else{
-   const ix=(right?1:0)-(left?1:0),iz=(gas?1:0)-(brake?1:0);const moving=Math.hypot(ix,iz)>0;
+   const ix=(right?1:0)-(left?1:0),iz=(brake?1:0)-(gas?1:0);const moving=Math.hypot(ix,iz)>0;
    if(moving){const len=Math.hypot(ix,iz),vx=ix/len,vz=iz/len;playerYaw=Math.atan2(-vx,-vz)+camYaw;const nextX=player.position.x+(-Math.sin(playerYaw))*5.8*dt,nextZ=player.position.z+(-Math.cos(playerYaw))*5.8*dt;
     if(!blockedAt(nextX,player.position.z,.65))player.position.x=nextX;
     if(!blockedAt(player.position.x,nextZ,.65))player.position.z=nextZ;
