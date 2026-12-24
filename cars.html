@@ -228,16 +228,59 @@ try{
   const remoteBody=new THREE.Mesh(new THREE.BoxGeometry(2.18,.72,4.5),remotePaint);remoteBody.position.y=.83;remoteCar.add(remoteBody);
   const remoteCabin=new THREE.Mesh(new THREE.BoxGeometry(1.75,.78,2.1),remoteGlass);remoteCabin.position.set(0,1.48,-.18);remoteCar.add(remoteCabin);
   for(const sx of [-1,1])for(const sz of [-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.3,20),remoteTire);w.rotation.z=Math.PI/2;w.position.set(sx*1.12,.5,sz*1.48);remoteCar.add(w);}
-  let carUser=null,carChannel=null,carRoomId=null,carRoomCode='',carJoined=false,carRemoteLast=0,carSendClock=0,carPresenceClock=0,carHeartbeatClock=0;let remoteMapX=0,remoteMapZ=0,remoteHasPosition=false;
+  let carUser=null,carChannel=null,carRoomId=null,carRoomCode='',carJoined=false,carRemoteLast=0,carSendClock=0,carHeartbeatClock=0;let remoteMapX=0,remoteMapZ=0,remoteHasPosition=false;
   const carToast=msg=>{document.querySelector('#error').textContent=msg;};
   async function carClient(){if(!window.__pmarCarClient){const mod=await import('https://esm.sh/@supabase/supabase-js@2');window.__pmarCarClient=mod.createClient('https://itlbnqxmfsggimriwlgz.supabase.co','sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g',{auth:{persistSession:true,autoRefreshToken:true}});}return window.__pmarCarClient;}
   async function carEnsureUser(){const c=await carClient();const {data:{session}}=await c.auth.getSession();if(session){carUser=session.user;return;}const {data,error}=await c.auth.signInAnonymously();if(error)throw new Error(error.message);carUser=data.user;}
-  function applyRemoteState(state){if(!state||state.id===carUser?.id)return;const x=Number(state.x),z=Number(state.z);if(!Number.isFinite(x)||!Number.isFinite(z))return;remoteMapX=x;remoteMapZ=z;remoteHasPosition=true;carRemoteLast=performance.now();const yaw=Number(state.heading)||0;if(state.inCar){remoteCar.visible=true;remoteCar.position.set(x,CAR_RIDE_HEIGHT,z);remoteCar.rotation.y=yaw;remoteWalker.visible=false;}else{remoteCar.visible=false;remoteWalker.visible=true;remoteWalker.position.set(x,0,z);remoteWalker.rotation.y=yaw;}}
-  async function carConnectRoom(){const c=await carClient();carChannel=c.channel('pmar-room:'+carRoomId,{config:{private:true,presence:{key:carUser.id},broadcast:{ack:true}}});
-   carChannel.on('presence',{event:'sync'},()=>{const state=carChannel.presenceState(),count=Object.keys(state).length;document.querySelector('#carPlayers').textContent=count+' / ۲ راننده';document.querySelector('#carNetState').textContent='آنلاین · '+carRoomCode+' · '+count+'/2';document.querySelector('#carRoomStatus').textContent=count>=2?'دو راننده متصل‌اند؛ موقعیت‌ها همگام می‌شود.':'منتظر بازیکن دوم...';for(const entries of Object.values(state)){for(const entry of entries||[]){if(entry.id!==carUser.id)applyRemoteState(entry);}}});
+  function applyRemoteState(state){
+   if(!state||!carUser||state.id===carUser.id)return;
+   const x=Number(state.x),z=Number(state.z);
+   if(!Number.isFinite(x)||!Number.isFinite(z))return;
+   remoteMapX=x;remoteMapZ=z;remoteHasPosition=true;carRemoteLast=performance.now();
+   const yaw=Number(state.heading)||0;
+   if(state.inCar===true){remoteCar.visible=true;remoteCar.position.set(x,CAR_RIDE_HEIGHT,z);remoteCar.rotation.y=yaw;remoteWalker.visible=false;}
+   else{remoteCar.visible=false;remoteWalker.visible=true;remoteWalker.position.set(x,0,z);remoteWalker.rotation.y=yaw;}
+   document.querySelector('#carNetState').textContent='آنلاین · '+carRoomCode+' · بازیکن دیگر دریافت شد';
+  }
+  function carReadPresence(){
+   if(!carChannel||!carUser)return;
+   const state=carChannel.presenceState(),count=Object.keys(state).length;
+   document.querySelector('#carPlayers').textContent=count+' / ۲ راننده';
+   document.querySelector('#carNetState').textContent='آنلاین · '+carRoomCode+' · '+count+'/2';
+   document.querySelector('#carRoomStatus').textContent=count>=2?'دو راننده متصل‌اند؛ موقعیت‌ها همگام می‌شود.':'منتظر بازیکن دوم...';
+   for(const entries of Object.values(state)){for(const entry of entries||[]){if(entry.id!==carUser.id)applyRemoteState(entry);}}
+  }
+  async function carConnectRoom(){
+   const c=await carClient();
+   carChannel=c.channel('pmar-room:'+carRoomId,{config:{private:true,presence:{key:carUser.id},broadcast:{ack:true}}});
+   carChannel.on('presence',{event:'sync'},carReadPresence);
+   carChannel.on('presence',{event:'join'},({newPresences})=>{for(const entry of newPresences||[]){if(entry.id!==carUser.id)applyRemoteState(entry);}});
    carChannel.on('broadcast',{event:'car_state'},({payload})=>applyRemoteState(payload));
-   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('اتصال اتاق طول کشید؛ دوباره تلاش کن.')),12000);carChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){clearTimeout(timer);await carChannel.track({id:carUser.id,name:document.querySelector('#carNickname').value.trim()||'راننده',online:true,x:car.position.x,z:car.position.z,heading:0,inCar:true});resolve();}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){clearTimeout(timer);reject(new Error('اتصال آنلاین ناموفق بود؛ تنظیمات Realtime را بررسی کن.'));}});});
-   carJoined=true;document.querySelector('#carNetState').textContent='آنلاین · '+carRoomCode;document.querySelector('#carRoomBox').style.display='block';document.querySelector('#carRoomCode').textContent=carRoomCode;
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('اتصال اتاق طول کشید؛ دوباره تلاش کن.')),15000);
+    carChannel.subscribe(async status=>{
+     if(status==='SUBSCRIBED'){
+      clearTimeout(timer);
+      try{
+       const actor=inCar?car.position:player.position;
+       const tracked=await carChannel.track({id:carUser.id,name:document.querySelector('#carNickname').value.trim()||'راننده',online:true,x:actor.x,z:actor.z,heading:inCar?heading:playerYaw,inCar});
+       if(tracked!=='ok')throw new Error('ثبت حضور ناموفق بود: '+tracked);
+       carJoined=true;
+       document.querySelector('#carNetState').textContent='آنلاین · '+carRoomCode+' · متصل';
+       carReadPresence();
+       const payload={id:carUser.id,x:actor.x,z:actor.z,heading:inCar?heading:playerYaw,inCar};
+       await carChannel.send({type:'broadcast',event:'car_state',payload});
+       resolve();
+      }catch(err){clearTimeout(timer);reject(err);}
+     }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+      clearTimeout(timer);carJoined=false;
+      document.querySelector('#carNetState').textContent='قطع اتصال آنلاین';
+      reject(new Error('اتصال آنلاین ناموفق شد ('+status+')؛ مجدداً وارد اتاق شو.'));
+     }
+    });
+   });
+   document.querySelector('#carRoomBox').style.display='block';
+   document.querySelector('#carRoomCode').textContent=carRoomCode;
   }
   async function carCreateRoom(){try{document.querySelector('#carCreate').disabled=true;await carEnsureUser();const c=await carClient();const {data,error}=await c.rpc('pmar_create_room',{p_display_name:document.querySelector('#carNickname').value.trim()||'راننده'});if(error)throw error;carRoomId=data.room_id;carRoomCode=data.code;await carConnectRoom();document.querySelector('#carJoinBox').style.display='none';document.querySelector('#carRoomBox').style.display='block';}catch(e){carToast('خطا: '+(e.message||e));}finally{document.querySelector('#carCreate').disabled=false;}}
   async function carJoinRoom(){try{document.querySelector('#carJoin').disabled=true;await carEnsureUser();const code=document.querySelector('#carCodeInput').value.trim().toUpperCase();if(!/^[A-F0-9]{6}$/.test(code))throw new Error('کد باید ۶ کاراکتر باشد.');const c=await carClient();const {data,error}=await c.rpc('pmar_join_room',{p_code:code,p_display_name:document.querySelector('#carNickname').value.trim()||'راننده'});if(error)throw error;carRoomId=data.room_id;carRoomCode=data.code;car.position.x=6.5;player.position.x=9.7;car.position.z=8;player.position.z=8;heading=0;playerYaw=0;await carConnectRoom();document.querySelector('#carJoinBox').style.display='none';document.querySelector('#carRoomBox').style.display='block';}catch(e){carToast('خطا: '+(e.message||e));}finally{document.querySelector('#carJoin').disabled=false;}}
@@ -547,7 +590,7 @@ try{
    player.children.forEach((o,i)=>{if(i>=4)o.rotation.x=moving?Math.sin(walkPhase+(i%2)*Math.PI)*.45:0});
   }
   const actor=inCar?car.position:player.position;
-  if(carChannel){carSendClock+=dt;carPresenceClock+=dt;carHeartbeatClock+=dt;if(carSendClock>=.1){carSendClock=0;carChannel.send({type:'broadcast',event:'car_state',payload:{id:carUser.id,x:actor.x,z:actor.z,heading:inCar?heading:playerYaw,speed,inCar}});}if(carPresenceClock>=.25){carPresenceClock=0;carChannel.track({id:carUser.id,name:document.querySelector('#carNickname').value.trim()||'راننده',online:true,x:actor.x,z:actor.z,heading:inCar?heading:playerYaw,speed,inCar}).catch(()=>{});}if(carHeartbeatClock>=5){carHeartbeatClock=0;carClient().then(c=>c.rpc('pmar_heartbeat')).catch(()=>{});}}
+  if(carChannel&&carJoined){carSendClock+=dt;carHeartbeatClock+=dt;if(carSendClock>=.1){carSendClock=0;carChannel.send({type:'broadcast',event:'car_state',payload:{id:carUser.id,x:actor.x,z:actor.z,heading:inCar?heading:playerYaw,speed,inCar}}).catch(err=>{document.querySelector('#carNetState').textContent='خطای ارسال موقعیت';console.warn('PMAR car broadcast failed',err);});}if(carHeartbeatClock>=5){carHeartbeatClock=0;carClient().then(c=>c.rpc('pmar_heartbeat')).catch(()=>{});}}
   if(carJoined&&remoteHasPosition&&performance.now()-carRemoteLast>12000){remoteCar.visible=false;remoteWalker.visible=false;remoteHasPosition=false;}
   drawMinimap(actor.x,actor.z,inCar?heading:playerYaw);
   if(wanted>0){wantedTimer-=dt;const dx=actor.x-police.position.x,dz=actor.z-police.position.z,dist=Math.hypot(dx,dz);const targetAngle=Math.atan2(-dx,-dz);police.rotation.y=targetAngle;police.position.x+=(-Math.sin(targetAngle))*Math.min(17,dist*1.1)*dt;police.position.z+=(-Math.cos(targetAngle))*Math.min(17,dist*1.1)*dt;if(dist<4||wantedTimer<=0){wanted=0;policeActive=false;police.visible=false;cash=Math.max(0,cash-100);moneyEl.textContent=String(cash);jobEl.textContent='تعقیب تمام شد؛ جریمه تمرینی ۱۰۰ دلار.';}}
