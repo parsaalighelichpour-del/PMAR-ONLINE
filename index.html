@@ -172,9 +172,9 @@ try{
   const parked=new THREE.Group();parked.position.set(x,.12,z);parked.rotation.y=(i%2?Math.PI/2:0);scene.add(parked);
   const paint=M(parkedColors[i%parkedColors.length],.24,.62);
   box(2.05,.72,4.15,paint,0,.65,0,parked);
-  box(1.78,.65,2.05,glass,0,1.27,-.12,parked);
+  box(1.78,.65,2.05,glassMats[1],0,1.27,-.12,parked);
   for(const sx of [-1,1])for(const sz of [-1,1]){
-   const wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,16),tireMat);wh.rotation.z=Math.PI/2;wh.position.set(sx*1.04,.38,sz*1.35);parked.add(wh);
+   const wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.22,16),M(0x111416));wh.rotation.z=Math.PI/2;wh.position.set(sx*1.04,.38,sz*1.35);parked.add(wh);
   }
  }
  console.info('PMAR: procedural realistic city district generated');
