@@ -36,7 +36,7 @@ try{
  const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
  renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.3;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.useLegacyLights=false;renderer.physicallyCorrectLights=true;document.querySelector('#game').appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xdff3ff,0x59604f,1.9));const fillLight=new THREE.DirectionalLight(0xb7d8ff,.65);fillLight.position.set(80,45,-90);scene.add(fillLight);
- const sun=new THREE.DirectionalLight(0xffedcf,3);sun.position.set(-100,150,80);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.radius=3;sun.shadow.camera.left=-160;sun.shadow.camera.right=160;sun.shadow.camera.top=160;sun.shadow.camera.bottom=-160;scene.add(sun);
+ const sun=new THREE.DirectionalLight(0xffedcf,3);sun.position.set(-100,150,80);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.radius=3;sun.shadow.camera.left=-160;sun.shadow.camera.right=160;sun.shadow.camera.top=160;sun.shadow.camera.bottom=-160;scene.add(sun);
  // Smooth day-to-night lighting cycle
  const skyDay=new THREE.Color(0x9ab8c5),skyNight=new THREE.Color(0x101b31),skyDusk=new THREE.Color(0xd58b68);let rainOn=false,lastRainKey=false,dayClock=0;
  // Rain particles (kept lightweight so toggling weather never crashes the frame loop).
@@ -186,13 +186,14 @@ try{
  })();
 
  // Playable third-person character and vehicle enter/exit
+ const WALK_Y=.28; // lift the character onto the road surface
  const player=new THREE.Group();scene.add(player);
  const skin=M(0xc58f6b,.8),shirt=M(0x263e58,.72),pants=M(0x20252c,.85),shoe=M(0x111416,.65);
  const sphere=(r,mat,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);o.position.set(x,y,z);o.castShadow=true;player.add(o);return o};
  const limb=(r1,r2,len,mat,x,y,z)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,12),mat);o.position.set(x,y,z);o.castShadow=true;player.add(o);return o};
  sphere(.19,skin,0,1.66,0);const torso=limb(.25,.32,.65,shirt,0,1.12,0);
  for(const side of [-1,1]){limb(.105,.12,.58,shirt,side*.34,1.12,0);sphere(.11,skin,side*.34,.79,0);limb(.13,.16,.68,pants,side*.14,.48,0);box(.29,.13,.43,shoe,side*.14,.12,-.06,player)}
- player.position.set(3.2,0,8);player.visible=false;
+ player.position.set(3.2,WALK_Y,8);player.visible=false;
  let inCar=true,playerYaw=0,walkPhase=0,lastE=false;
  let speed=0,heading=0,steer=0,camYaw=0,camPitch=.22,drag=false,lastX=0,lastY=0;const keys={};
  addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});
@@ -218,6 +219,8 @@ try{
   }
   return false;
  }
+ // Give the BMW and character proper shadow casting for a more grounded look.
+ car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  function update(dt){
   dayClock=(dayClock+dt/210)%(Math.PI*2);const daylight=Math.max(0,Math.sin(dayClock-Math.PI/2)*.5+.5);const dusk=Math.max(0,1-Math.abs(daylight-.48)*3.2);const sky=skyNight.clone().lerp(skyDay,daylight).lerp(skyDusk,dusk*.42);scene.background.copy(sky);scene.fog.color.copy(sky);scene.fog.density=.00062+(.00048*(1-daylight));sun.intensity=.12+daylight*3.1;fillLight.intensity=.18+daylight*.72;renderer.toneMappingExposure=.88+daylight*.36;
   const rainKey=!!keys.KeyR;if(rainKey&&!lastRainKey){rainOn=!rainOn;rain.visible=rainOn;jobEl.textContent=rainOn?'باران روشن شد.':'باران خاموش شد.';}lastRainKey=rainKey;if(rainOn){rain.position.set(camera.position.x,0,camera.position.z);const arr=rainGeo.attributes.position.array;for(let i=0;i<rainCount;i++){arr[i*3+1]-=dt*34;if(arr[i*3+1]<0){arr[i*3+1]=35+Math.random()*10;arr[i*3]=(Math.random()-.5)*95;arr[i*3+2]=(Math.random()-.5)*95;}}rainGeo.attributes.position.needsUpdate=true;}
@@ -226,7 +229,7 @@ try{
    const actor=inCar?car.position:player.position;
    if(job&&jobStage===0&&near(actor,pickupPos,8)){jobStage=1;passenger.visible=false;const dest=job==='taxi'?taxiDrop:courierDrop;jobMarker.position.set(dest.x,.35,dest.z);jobEl.textContent='به مقصد نشان سبز برو و E بزن.';}
    else if(job&&jobStage===1&&near(actor,job==='taxi'?taxiDrop:courierDrop,9)){finishJob();}
-   else if(inCar){inCar=false;player.position.set(car.position.x+Math.cos(heading)*3.2,0,car.position.z-Math.sin(heading)*3.2);playerYaw=heading;player.visible=true;speed*=.15}else{const dx=player.position.x-car.position.x,dz=player.position.z-car.position.z;if(Math.hypot(dx,dz)<5.5&&Math.abs(speed)<2){inCar=true;player.visible=false;speed=0}}}lastE=eNow;
+   else if(inCar){inCar=false;player.position.set(car.position.x+Math.cos(heading)*3.2,WALK_Y,car.position.z-Math.sin(heading)*3.2);playerYaw=heading;player.visible=true;speed*=.15}else{const dx=player.position.x-car.position.x,dz=player.position.z-car.position.z;if(Math.hypot(dx,dz)<5.5&&Math.abs(speed)<2){inCar=true;player.visible=false;speed=0}}}lastE=eNow;
   if(inCar){
    if(gas)speed+=24*dt;if(brake)speed-=30*dt;if(!gas&&!brake)speed*=Math.pow(.985,dt*60);if(keys.Space)speed*=Math.pow(.92,dt*60);speed=Math.max(-14,Math.min(58,speed));
    const input=(left?1:0)-(right?1:0);steer+=(input-steer)*Math.min(1,dt*5);heading+=steer*(speed/58)*1.55*dt;car.rotation.y=heading;
@@ -240,8 +243,8 @@ try{
    if(moving){const len=Math.hypot(ix,iz),vx=ix/len,vz=iz/len;playerYaw=Math.atan2(-vx,-vz)+camYaw;const nextX=player.position.x+(-Math.sin(playerYaw))*5.8*dt,nextZ=player.position.z+(-Math.cos(playerYaw))*5.8*dt;
     if(!blockedAt(nextX,player.position.z,.65))player.position.x=nextX;
     if(!blockedAt(player.position.x,nextZ,.65))player.position.z=nextZ;
-    player.position.y=0;walkPhase+=dt*10}else walkPhase=0;
-   player.rotation.y=playerYaw;player.position.x=Math.max(-580,Math.min(580,player.position.x));player.position.z=Math.max(-580,Math.min(580,player.position.z));
+    player.position.y=WALK_Y;walkPhase+=dt*10}else walkPhase=0;
+   player.position.y=WALK_Y;player.rotation.y=playerYaw;player.position.x=Math.max(-580,Math.min(580,player.position.x));player.position.z=Math.max(-580,Math.min(580,player.position.z));
    player.children.forEach((o,i)=>{if(i>=4)o.rotation.x=moving?Math.sin(walkPhase+(i%2)*Math.PI)*.45:0});
   }
   const actor=inCar?car.position:player.position;
