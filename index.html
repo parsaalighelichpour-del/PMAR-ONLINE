@@ -96,7 +96,7 @@ try{
    for(const x of [-270,-90,90,270])for(const z of [-270,-90,90,270]){box(28,35,28,blockMat,x,17.5,z);solidColliders.push({minX:x-14.8,maxX:x+14.8,minZ:z-14.8,maxZ:z+14.8})};
   }
  })();
- const CAR_RIDE_HEIGHT=.18; // keep the BMW chassis above the road surface
+ const CAR_RIDE_HEIGHT=.72; // raise the BMW so its wheels and chassis sit above the imported road mesh
  const car=new THREE.Group();scene.add(car);
  const body=new THREE.MeshPhysicalMaterial({color:0x0c5d91,metalness:.72,roughness:.19,clearcoat:1,clearcoatRoughness:.08,reflectivity:1});
  const glass=new THREE.MeshPhysicalMaterial({color:0x102c3c,metalness:.35,roughness:.09,transparent:true,opacity:.94,clearcoat:1});
