@@ -56,12 +56,17 @@ try{
    const cityRoot=gltf.scene;
    const bounds=new THREE.Box3().setFromObject(cityRoot);
    const size=bounds.getSize(new THREE.Vector3());
-   const center=bounds.getCenter(new THREE.Vector3());
-   cityRoot.position.sub(center);
    const maxSpan=Math.max(size.x,size.z,1);
    const cityScale=600/maxSpan;
    cityRoot.scale.setScalar(cityScale);
-   cityRoot.position.y-=bounds.min.y*cityScale;
+   cityRoot.updateMatrixWorld(true);
+   const scaledBounds=new THREE.Box3().setFromObject(cityRoot);
+   const scaledCenter=scaledBounds.getCenter(new THREE.Vector3());
+   // Center the scaled map and place its lowest point exactly on the ground.
+   cityRoot.position.x-=scaledCenter.x;
+   cityRoot.position.y-=scaledBounds.min.y;
+   cityRoot.position.z-=scaledCenter.z;
+   cityRoot.updateMatrixWorld(true);
    cityRoot.traverse(o=>{
     if(o.isMesh){
      o.castShadow=true;o.receiveShadow=true;
