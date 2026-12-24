@@ -52,7 +52,7 @@ try{
  // Fine procedural asphalt grain and subtle surface variation for a less plastic road.
  const roadCanvas=document.createElement('canvas');roadCanvas.width=roadCanvas.height=256;
  const roadCtx=roadCanvas.getContext('2d');const roadPixels=roadCtx.createImageData(256,256);
- for(let i=0;i<roadPixels.data.length;i+=4){const n=35+Math.floor(Math.random()*42);roadPixels.data[i]=n;roadPixels.data[i+1]=n+1;roadPixels.data[i+2]=n+3;roadPixels.data[i+3]=255;}
+ for(let i=0;i<roadPixels.data.length;i+=4){const n=218+Math.floor(Math.random()*32);roadPixels.data[i]=n;roadPixels.data[i+1]=n+1;roadPixels.data[i+2]=n+3;roadPixels.data[i+3]=255;}
  roadCtx.putImageData(roadPixels,0,0);const roadTexture=new THREE.CanvasTexture(roadCanvas);roadTexture.wrapS=roadTexture.wrapT=THREE.RepeatWrapping;roadTexture.repeat.set(10,18);roadTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();roadTexture.colorSpace=THREE.SRGBColorSpace;asphalt.map=roadTexture;asphalt.needsUpdate=true;
  const lanePaint=M(0xe4dfc9,.72),yellowPaint=M(0xd5b85b,.78),grass=M(0x52694d,1),bark=M(0x594334,1),leafMats=[M(0x315a3e,1),M(0x426b47,1),M(0x58764a,1)];
  const facadeMats=[M(0xaaa69a,.88),M(0x777e80,.86),M(0xb5a58e,.9),M(0x8c9697,.86),M(0x9b8d7e,.9),M(0x77736c,.9)];
