@@ -164,7 +164,8 @@ document.querySelectorAll('#touch button').forEach(b=>{const k=b.dataset.k;b.add
 async function leaveRoom(){if(channel){try{await channel.untrack();await client().removeChannel(channel)}catch(e){}channel=null}if(joined){try{await roomRpc('pmar_leave_room',{})}catch(e){}}joined=false}
 addEventListener('beforeunload',()=>{if(channel)client().removeChannel(channel)});
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000||0,.04);last=now;
-if(playing){let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);const l=Math.hypot(forward,side)||1;forward/=l;side/=l;const speed=7.2;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt,dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*speed*dt;const nx=THREE.MathUtils.clamp(player.x+dx,-55,55),nz=THREE.MathUtils.clamp(player.z+dz,-55,55);if(!blocked(nx,player.z))player.x=nx;if(!blocked(player.x,nz))player.z=nz;
+if(playing){let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);const l=Math.hypot(forward,side)||1;forward/=l;side/=l;const speed=7.2;// جهت حرکت دقیقاً با جهت نگاه دوربین یکی است؛ W همیشه در راستای نگاه حرکت می‌کند.
+const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;const nx=THREE.MathUtils.clamp(player.x+dx,-55,55),nz=THREE.MathUtils.clamp(player.z+dz,-55,55);if(!blocked(nx,player.z))player.x=nx;if(!blocked(player.x,nz))player.z=nz;
 vy-=18*dt;camera.position.y=Math.max(1.7,camera.position.y+vy*dt);if(camera.position.y<=1.7)vy=0;playerAvatar.position.set(player.x,0,player.z);playerAvatar.rotation.y=yaw;playerAvatar.visible=false;
 // نمای اول‌شخص: دوربین در ارتفاع چشم بازیکن و چرخش مستقیم با ماوس
 camera.position.set(player.x,1.7,player.z);
