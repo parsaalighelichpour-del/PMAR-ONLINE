@@ -88,7 +88,7 @@ function roadStrip(x,z,w,d){
   m.position.set(x,.035,z);m.receiveShadow=true;scene.add(m);
 }
 function addRoadMarkings(){
-  for(let lane=-2;lane<=2;lane++){
+  for(const lane of [-1,1]){
     const x=lane*22,z=lane*22;
     roadStrip(x,0,7,130);roadStrip(0,z,130,7);
     for(let t=-58;t<=58;t+=12){
