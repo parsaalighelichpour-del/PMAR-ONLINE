@@ -1,2 +1,62 @@
 <!doctype html>
-<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PMAR World</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 10%,#315b4a,#081610 68%);color:#effff4;font-family:Tahoma,sans-serif;display:grid;place-items:center}.card{width:min(92%,620px);padding:32px;border:1px solid #ffffff24;border-radius:26px;background:#10251ddd;box-shadow:0 24px 80px #0008;text-align:center}h1{font-size:32px}p{line-height:2;color:#c5ddce}.tag{color:#9df2c5}a{display:inline-block;margin-top:18px;padding:12px 24px;border-radius:12px;background:#9df2c5;color:#092016;text-decoration:none;font-weight:bold}</style></head><body><main class="card"><div class="tag">PMAR · GAME 04</div><h1>PMAR World</h1><p>دنیای آزاد مستقل PMAR در حال ساخت است.<br>این بخش هنوز بازی جداگانهٔ قابل اجرا ندارد.</p><a href="./index.html">بازگشت به منوی PMAR</a></main></body></html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PMAR World | دنیای آزاد</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b22;color:#eef8f3;font-family:Tahoma,Arial,sans-serif}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;z-index:2}.panel{background:#07151ddd;border:1px solid #a6e8ca44;border-radius:13px;padding:10px 13px;box-shadow:0 6px 25px #0005;font-size:13px;line-height:1.9}.brand{font-weight:bold;color:#8ef0c2;font-size:17px}.muted{color:#aac4b8;font-size:11px}
+#mission{position:fixed;top:100px;right:12px;max-width:250px;pointer-events:none}#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#07151dee;border:1px solid #8ef0c2;border-radius:14px;padding:13px 20px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;z-index:4}
+#menu{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#07151dbb,#07151de8);z-index:5;padding:20px}.card{width:min(92vw,460px);background:#10251df2;border:1px solid #8ef0c255;border-radius:22px;padding:26px;text-align:center;box-shadow:0 25px 80px #0009}.card h1{font-size:30px;margin:6px;color:#8ef0c2}.card p{line-height:2;color:#c1d9cd;font-size:14px}.btn{border:0;border-radius:12px;padding:13px 25px;background:#8ef0c2;color:#092016;font-weight:bold;font-size:16px;cursor:pointer}.hint{font-size:12px;color:#9eb8ac;line-height:2}
+#touch{position:fixed;bottom:18px;left:18px;display:none;gap:8px;z-index:3;direction:ltr;touch-action:none}#touch button{width:55px;height:55px;border-radius:16px;border:1px solid #c9f8df66;background:#07151dbb;color:white;font-size:23px;touch-action:none}#touch .cluster{display:grid;grid-template-columns:repeat(3,55px);grid-template-rows:repeat(2,55px);gap:5px}#touch .up{grid-column:2}#touch .left{grid-column:1;grid-row:2}#touch .down{grid-column:2;grid-row:2}#touch .right{grid-column:3;grid-row:2}
+@media(pointer:coarse){#touch{display:flex}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="panel"><div class="brand">PMAR WORLD</div><div>اعتبار: <b id="money">0</b> ✦</div><div>سرعت: <b id="speed">0</b></div></div><div class="panel" style="text-align:left"><div id="clock">روز</div><div class="muted">WASD / کلیدهای جهت‌دار</div><div class="muted">موبایل: دکمه‌های پایین</div></div></div>
+<div id="mission" class="panel"><b>ماموریت آزاد</b><div id="missionText">به نشان سبز روی نقشه برو!</div></div>
+<div id="toast"></div>
+<div id="touch"><div class="cluster"><button class="up" data-key="ArrowUp">▲</button><button class="left" data-key="ArrowLeft">◀</button><button class="down" data-key="ArrowDown">▼</button><button class="right" data-key="ArrowRight">▶</button></div><button data-key="Space" style="align-self:end">✦</button></div>
+<div id="menu"><div class="card"><div class="brand">PMAR · OPEN WORLD</div><h1>دنیای آزاد</h1><p>در شهر رانندگی کن، مسیرها را کشف کن و نشان‌های سبز را پیدا کن تا اعتبار جمع کنی.</p><p class="hint">حرکت: WASD یا کلیدهای جهت‌دار<br>ترمز دستی: Space · توقف/ادامه: P</p><button class="btn" id="start">شروع بازی</button><p class="hint">نسخهٔ مستقل مرورگری · بدون نیاز به نصب</p></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const TILE=180,ROAD=58,keys={},car={x:0,y:0,a:-Math.PI/2,v:0};let money=0,started=false,paused=false,goal={x:310,y:-240},last=0,toastTimer=0,worldTime=0;
+const blocks=[];for(let gx=-8;gx<=8;gx++)for(let gy=-8;gy<=8;gy++){let seed=Math.abs((gx*73856093)^(gy*19349663));let margin=ROAD/2+12;blocks.push({x:gx*TILE+margin,y:gy*TILE+margin,w:TILE-ROAD-24,h:TILE-ROAD-24,c:['#294b45','#345347','#3d5148','#4b5144'][seed%4],seed})}
+const parks=[];for(let x=-5;x<=5;x+=3)for(let y=-5;y<=5;y+=3)parks.push({x:x*TILE+90,y:y*TILE+90});
+function rnd(n){let x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+function notify(t){let el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,1700)}
+function nextGoal(){let ang=Math.random()*Math.PI*2,dist=380+Math.random()*550;goal={x:car.x+Math.cos(ang)*dist,y:car.y+Math.sin(ang)*dist};document.getElementById('missionText').textContent='به نشان سبز برس؛ فاصله: '+Math.round(Math.hypot(goal.x-car.x,goal.y-car.y))+' متر'}
+function start(){document.getElementById('menu').style.display='none';started=true;nextGoal();notify('به PMAR World خوش آمدی!')}
+document.getElementById('start').onclick=start;
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(k==='p'&&started)paused=!paused});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('#touch button').forEach(b=>{let k=b.dataset.key.toLowerCase();b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+function circleRect(cx,cy,r,b){let x=Math.max(b.x,Math.min(cx,b.x+b.w)),y=Math.max(b.y,Math.min(cy,b.y+b.h));return (cx-x)**2+(cy-y)**2<r*r}
+function update(dt){if(!started||paused)return;let up=keys.w||keys.arrowup,down=keys.s||keys.arrowdown,left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright,brake=keys[' ']||keys.space;
+if(up)car.v+=150*dt;if(down)car.v-=115*dt;car.v*=Math.pow(brake?.90:.985,dt*60);car.v=Math.max(-100,Math.min(250,car.v));let steer=(right?1:0)-(left?1:0);car.a+=steer*dt*(1.1+Math.abs(car.v)/100)*Math.sign(car.v||1);
+let nx=car.x+Math.cos(car.a)*car.v*dt,ny=car.y+Math.sin(car.a)*car.v*dt;let hit=false;for(let b of blocks){if(circleRect(nx,ny,13,b)){hit=true;break}}
+if(!hit){car.x=nx;car.y=ny}else{car.v*=-.22;notify('مسیر بسته است!')}
+if(Math.hypot(goal.x-car.x,goal.y-car.y)<38){money+=100;document.getElementById('money').textContent=money;notify('ماموریت انجام شد! +۱۰۰ اعتبار');nextGoal()}
+document.getElementById('speed').textContent=Math.round(Math.abs(car.v)*.72)+' km/h';document.getElementById('missionText').textContent='به نشان سبز برس؛ فاصله: '+Math.round(Math.hypot(goal.x-car.x,goal.y-car.y))+' متر';
+worldTime+=dt;document.getElementById('clock').textContent=worldTime%120<60?'روز':'غروب';
+}
+function draw(){ctx.clearRect(0,0,W,H);let camX=car.x,camY=car.y;ctx.save();ctx.translate(W/2-camX,H/2-camY);
+let x0=Math.floor((camX-W/2)/TILE)-1,x1=Math.ceil((camX+W/2)/TILE)+1,y0=Math.floor((camY-H/2)/TILE)-1,y1=Math.ceil((camY+H/2)/TILE)+1;
+ctx.fillStyle='#182b2a';ctx.fillRect(camX-W,camY-H,W*2,H*2);
+for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){let bx=x*TILE,by=y*TILE;ctx.fillStyle='#35464a';ctx.fillRect(bx,by,TILE,TILE);ctx.fillStyle='#222f35';ctx.fillRect(bx,by,TILE,ROAD);ctx.fillRect(bx,by,ROAD,TILE);ctx.strokeStyle='#d5c99566';ctx.lineWidth=2;ctx.setLineDash([14,14]);ctx.beginPath();ctx.moveTo(bx,by+ROAD/2);ctx.lineTo(bx+TILE,by+ROAD/2);ctx.moveTo(bx+ROAD/2,by);ctx.lineTo(bx+ROAD/2,by+TILE);ctx.stroke();ctx.setLineDash([]);
+}
+for(let b of blocks){if(b.x+b.w<camX-W||b.x>camX+W||b.y+b.h<camY-H||b.y>camY+H)continue;ctx.fillStyle='#101b20';ctx.fillRect(b.x+5,b.y+7,b.w,b.h);ctx.fillStyle=b.c;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#ffffff12';for(let wx=b.x+15;wx<b.x+b.w-10;wx+=25)for(let wy=b.y+14;wy<b.y+b.h-10;wy+=25)ctx.fillRect(wx,wy,9,7);ctx.fillStyle='#172d2a';ctx.fillRect(b.x+b.w*.35,b.y+b.h*.35,b.w*.3,b.h*.3)}
+// Goal beacon
+let pulse=1+Math.sin(performance.now()/180)*.15;ctx.strokeStyle='#8effbb';ctx.lineWidth=4;ctx.beginPath();ctx.arc(goal.x,goal.y,23*pulse,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#8effbb44';ctx.beginPath();ctx.arc(goal.x,goal.y,18*pulse,0,Math.PI*2);ctx.fill();ctx.fillStyle='white';ctx.font='bold 20px Tahoma';ctx.textAlign='center';ctx.fillText('✦',goal.x,goal.y+7);
+// Player car
+ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.a);ctx.fillStyle='#0008';ctx.fillRect(-18,-9,42,24);ctx.fillStyle='#e7b94f';ctx.fillRect(-20,-11,40,22);ctx.fillStyle='#263e50';ctx.fillRect(-7,-9,16,18);ctx.fillStyle='#b9e8ef';ctx.fillRect(7,-8,8,16);ctx.fillStyle='#ffe9a8';ctx.fillRect(17,-8,4,5);ctx.fillRect(17,3,4,5);ctx.restore();
+ctx.restore();
+// compass arrow
+let a=Math.atan2(goal.y-car.y,goal.x-car.x);ctx.save();ctx.translate(W-42, H-45);ctx.rotate(a+Math.PI/2);ctx.fillStyle='#8effbb';ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(11,12);ctx.lineTo(0,7);ctx.lineTo(-11,12);ctx.closePath();ctx.fill();ctx.restore();
+if(paused){ctx.fillStyle='#061219aa';ctx.fillRect(0,0,W,H);ctx.fillStyle='white';ctx.font='bold 28px Tahoma';ctx.textAlign='center';ctx.fillText('بازی متوقف شد · برای ادامه P را بزن',W/2,H/2)}
+}
+function loop(t){let dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
+</script></body></html>
