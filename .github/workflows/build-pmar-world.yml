@@ -46,8 +46,6 @@ jobs:
           test -s source-v2/dist/index.html
           cp source-v2/dist/index.html world2.html
 
-      - name: Sync latest main before committing
-        run: git pull --rebase origin main
 
       - name: Commit version 2 game page
         uses: stefanzweifel/git-auto-commit-action@v5
