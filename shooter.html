@@ -80,41 +80,51 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(130,130),material(0x526d67))
 const road=material(0x303d49),wall=material(0x758b96),roof=material(0x304b5c),windowMat=new THREE.MeshStandardMaterial({color:0x9be4ef,emissive:0x1b5b6b,emissiveIntensity:.45,roughness:.3});
 const obstacles=[];
 function block(x,z,w,h,d,col=0x71899a){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(col));b.position.y=h/2;b.castShadow=true;b.receiveShadow=true;g.add(b);const cap=new THREE.Mesh(new THREE.BoxGeometry(w+.2,.22,d+.2),roof);cap.position.y=h+.1;g.add(cap);for(let y=1.2;y<h-0.4;y+=1.7){for(let xx=-w/2+.7;xx<w/2-.3;xx+=1.4){const win=new THREE.Mesh(new THREE.BoxGeometry(.55,.65,.06),windowMat);win.position.set(xx,y,d/2+.035);g.add(win)}}g.position.set(x,0,z);scene.add(g);obstacles.push({x,z,w,d});}
-// خانه‌های مستقل از مجموعهٔ Voxel City Districts (CC0)
-const houseModels=[
-  {url:'https://cdn.3dassets.dev/assets/24761/v1/model.glb',positions:[[-34,-34],[34,34]]},
-  {url:'https://cdn.3dassets.dev/assets/24764/v1/model.glb',positions:[[0,-38],[0,38]]},
-  {url:'https://cdn.3dassets.dev/assets/24767/v1/model.glb',positions:[[-34,0],[34,0]]},
-  {url:'https://cdn.3dassets.dev/assets/24766/v1/model.glb',positions:[[-34,34],[34,-34]]},
-  {url:'https://cdn.3dassets.dev/assets/24763/v1/model.glb',positions:[[-22,-34],[22,34]]},
-  {url:'https://cdn.3dassets.dev/assets/24765/v1/model.glb',positions:[[-22,34],[22,-34]]},
-  {url:'https://cdn.3dassets.dev/assets/24762/v1/model.glb',positions:[[-34,-18],[34,18]]}
-];
-const houseLoader=new GLTFLoader();
-let housesLoaded=0;
-houseModels.forEach(item=>{
-  houseLoader.load(item.url,(gltf)=>{
-    const template=gltf.scene;
-    item.positions.forEach(([x,z],i)=>{
-      const house=template.clone(true);
-      house.position.set(x,0,z);
-      house.rotation.y=(i%2)*Math.PI;
-      house.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-      scene.add(house);
-      const bounds=new THREE.Box3().setFromObject(house);
-      const size=bounds.getSize(new THREE.Vector3());
-      obstacles.push({x,z,w:size.x,d:size.z});
-    });
-    housesLoaded++;
-    if(housesLoaded===houseModels.length)toast('خانه‌های سه‌بعدی جداگانه بارگذاری شدند!');
-  },undefined,(err)=>{console.warn('House model load failed:',item.url,err);});
-});
-// خیابان‌های شبکه‌ای بین خانه‌ها
+// نقشهٔ مستقل با حال‌وهوای بازی‌های شهری کلاسیک اواخر دههٔ ۹۰
+const concrete=material(0x9b9586),sand=material(0xb9a98c),brick=material(0x966d58),blueWall=material(0x71838a),darkTrim=material(0x41494b),asphalt=material(0x343b3e),glass=material(0x617b80,.35);
+function retroBuilding(x,z,w,d,h,facade=concrete){
+  const g=new THREE.Group();
+  const base=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),facade);base.position.y=h/2;base.castShadow=true;base.receiveShadow=true;g.add(base);
+  const roofEdge=new THREE.Mesh(new THREE.BoxGeometry(w+.35,.28,d+.35),darkTrim);roofEdge.position.y=h+.14;g.add(roofEdge);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.4,.12),darkTrim);door.position.set(0,1.2,d/2+.07);g.add(door);
+  for(let y=2.1;y<h-1;y+=2.15){
+    for(let xx=-w/2+1.25;xx<w/2-.6;xx+=2.4){
+      const win=new THREE.Mesh(new THREE.BoxGeometry(1.15,1.05,.1),glass);win.position.set(xx,y,d/2+.08);g.add(win);
+      const lintel=new THREE.Mesh(new THREE.BoxGeometry(1.35,.14,.16),darkTrim);lintel.position.set(xx,y+.6,d/2+.08);g.add(lintel);
+    }
+  }
+  g.position.set(x,0,z);scene.add(g);obstacles.push({x,z,w,d});
+}
+function roadStrip(x,z,w,d){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.06,d),asphalt);m.position.set(x,.04,z);m.receiveShadow=true;scene.add(m);
+}
+function wallSegment(x,z,w,d,h=3.5){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),sand);m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+}
+roadStrip(0,0,118,118);
 for(let i=-2;i<=2;i++){
-  const lane=new THREE.Mesh(new THREE.BoxGeometry(5,.04,115),road);
-  lane.position.set(i*18,.025,0);scene.add(lane);
-  const lane2=new THREE.Mesh(new THREE.BoxGeometry(115,.04,5),road);
-  lane2.position.set(0,.026,i*18);scene.add(lane2);
+  roadStrip(i*20,0,7,118);
+  roadStrip(0,i*20,118,7);
+}
+// ساختمان‌های مستقل با نماهای قدیمی و رنگ‌های خاکی
+retroBuilding(-43,-43,18,16,13,brick);
+retroBuilding(0,-44,17,15,17,concrete);
+retroBuilding(43,-43,18,16,11,blueWall);
+retroBuilding(-43,0,17,18,15,sand);
+retroBuilding(43,0,17,18,14,brick);
+retroBuilding(-43,43,18,16,12,blueWall);
+retroBuilding(0,44,17,15,14,brick);
+retroBuilding(43,43,18,16,16,concrete);
+// دیوارهای کوتاه تزئینی، جدول و فضای سبز؛ مسیرهای پیاده‌روی باز می‌مانند
+for(let i=0;i<4;i++){
+  const x=-27+i*18;
+  wallSegment(x,-11,7,.6,1.1);
+  wallSegment(x,11,7,.6,1.1);
+}
+const curbMat=material(0xc0b8a5);
+for(let i=-2;i<=2;i++){
+  const curb=new THREE.Mesh(new THREE.BoxGeometry(.35,.18,118),curbMat);curb.position.set(i*20+3.8,.12,0);scene.add(curb);
+  const curb2=new THREE.Mesh(new THREE.BoxGeometry(118,.18,.35),curbMat);curb2.position.set(0,.12,i*20+3.8);scene.add(curb2);
 }
 const plaza=new THREE.Mesh(new THREE.CylinderGeometry(10,10,.3,48),material(0x91aeb2));plaza.position.y=.15;scene.add(plaza);
 for(let i=0;i<24;i++){const a=i*Math.PI/12,r=28+(i%3)*5,x=Math.cos(a)*r,z=Math.sin(a)*r;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,8),material(0x70513a));trunk.position.set(x,1,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),material(0x3f8067));crown.position.set(x,2.7,z);crown.castShadow=true;scene.add(crown)}
