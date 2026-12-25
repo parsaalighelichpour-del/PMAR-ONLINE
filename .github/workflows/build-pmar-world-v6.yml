@@ -1,0 +1,65 @@
+name: Build PMAR World Version 6
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pmar-open-world-game-development-v6.zip'
+      - '.github/workflows/build-pmar-world-v6.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pmar-world-v6
+  cancel-in-progress: true
+
+jobs:
+  build-v6:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract version 6 project
+        run: |
+          mkdir -p source-v6
+          unzip -oq pmar-open-world-game-development-v6.zip -d source-v6
+      - name: Build or prepare browser game
+        shell: bash
+        run: |
+          set -e
+          PROJECT_DIR="$(dirname "$(find source-v6 -maxdepth 5 -name package.json -print -quit)")"
+          if [ "$PROJECT_DIR" = "." ] || [ "$PROJECT_DIR" = "source-v6" ]; then PROJECT_DIR="source-v6"; fi
+          if [ -f "$PROJECT_DIR/package.json" ]; then
+            cd "$PROJECT_DIR"
+            if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+            if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then npm run build; fi
+            cd "$GITHUB_WORKSPACE"
+            OUTPUT_DIR=""
+            for candidate in "$PROJECT_DIR/dist" "$PROJECT_DIR/build" "$PROJECT_DIR/out"; do
+              if [ -f "$candidate/index.html" ]; then OUTPUT_DIR="$candidate"; break; fi
+            done
+            if [ -z "$OUTPUT_DIR" ]; then OUTPUT_DIR="$PROJECT_DIR"; fi
+          else
+            HTML_FILE="$(find source-v6 -maxdepth 5 -iname 'index.html' -print -quit)"
+            test -n "$HTML_FILE"
+            OUTPUT_DIR="$(dirname "$HTML_FILE")"
+          fi
+          test -f "$OUTPUT_DIR/index.html"
+          rm -rf version6
+          mkdir -p version6
+          cp -a "$OUTPUT_DIR"/. version6/
+          sed -i -E 's/(src|href)=(["\x27])\/(assets|static|_next|js|css|images|img)\//\1=\2.\/\3\//g' version6/index.html
+          test -s version6/index.html
+      - name: Commit version 6 browser build
+        uses: stefanzweifel/git-auto-commit-action@v6
+        with:
+          commit_message: 'Build PMAR World version 6 from development ZIP'
+          file_pattern: 'version6/**'
