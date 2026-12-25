@@ -4096,7 +4096,7 @@ void main(){
   return {x:pos.x,y:pos.y||0,z:pos.z,yaw:a.yaw??p.yaw??0,inVehicle:!!p.vehicle};
  }
  function ensureRemote(g){
-  if(remote||!g)return;
+  if(remote||!g||g.mode!=="play"&&g.state!=="play")return;
   try{
    if(VERSION==="world1"){
     if(!g.me||!g.scene)return;
