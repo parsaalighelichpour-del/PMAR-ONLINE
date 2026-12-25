@@ -1,0 +1,54 @@
+name: Build and deploy PMAR World
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-world.yml'
+      - 'pmar-world-source.zip.b64'
+      - 'world.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pmar-world-src/package-lock.json
+      - name: Prepare and build game
+        run: |
+          base64 -d pmar-world-source.zip.b64 > /tmp/pmar-world.zip
+          mkdir pmar-world-src
+          unzip -q /tmp/pmar-world.zip -d pmar-world-src
+          cd pmar-world-src
+          npm ci
+          npm run build
+          test -s dist/index.html
+      - name: Assemble website
+        run: |
+          mkdir _site
+          rsync -a --exclude='.git' --exclude='_site' --exclude='pmar-world-source.zip.b64' --exclude='pmar-world-src' ./ _site/
+          cp pmar-world-src/dist/index.html _site/world.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
