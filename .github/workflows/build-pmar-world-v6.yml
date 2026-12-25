@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-pmar-world-v6
+  group: build-pmar-world-builds
   cancel-in-progress: true
 
 jobs:
@@ -57,7 +57,9 @@ jobs:
           sed -i -E 's/(src|href)=(["\x27])\/(assets|static|_next|js|css|images|img)\//\1=\2.\/\3\//g' version6/index.html
           test -s version6/index.html
       - name: Sync latest main before commit
-        run: git pull --rebase origin main
+        run: |
+          git pull --rebase origin main
+          git status --short
       - name: Commit version 6 browser build
         uses: stefanzweifel/git-auto-commit-action@v6
         with:
