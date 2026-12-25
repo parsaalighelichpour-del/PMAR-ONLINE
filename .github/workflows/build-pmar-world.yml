@@ -1,0 +1,54 @@
+name: Build PMAR 3D World
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'initial-user-greeting.zip'
+      - '.github/workflows/build-pmar-world.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pmar-world
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Extract the uploaded game project
+        run: |
+          mkdir -p source
+          unzip -oq initial-user-greeting.zip -d source
+
+      - name: Install dependencies
+        working-directory: source
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the original game
+        working-directory: source
+        run: npm run build
+
+      - name: Publish game page
+        run: |
+          test -s source/dist/index.html
+          cp source/dist/index.html world.html
+
+      - name: Commit built game page
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: 'Publish uploaded PMAR 3D world'
+          file_pattern: world.html
