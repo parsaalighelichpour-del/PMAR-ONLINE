@@ -40,9 +40,11 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #45677e;backgr
 <div id="roomBox" class="hidden"><p class="desc">کد دعوت دوستت:</p><div id="roomCode"></div><p class="desc" id="roomStatus">منتظر بازیکن دوم...</p><button id="play" class="hidden">ورود به نقشه</button></div>
 <button id="back" class="secondary">بازگشت به منوی PMAR</button><p class="desc" style="font-size:10px">برای اتصال آنلاین، اینترنت و فعال بودن ورود ناشناس در تنظیمات احراز هویت Supabase لازم است.</p>
 </div></div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 (()=> {
 const SUPABASE_URL='https://itlbnqxmfsggimriwlgz.supabase.co';
 const SUPABASE_KEY='sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g';
@@ -78,8 +80,27 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(130,130),material(0x526d67))
 const road=material(0x303d49),wall=material(0x758b96),roof=material(0x304b5c),windowMat=new THREE.MeshStandardMaterial({color:0x9be4ef,emissive:0x1b5b6b,emissiveIntensity:.45,roughness:.3});
 const obstacles=[];
 function block(x,z,w,h,d,col=0x71899a){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(col));b.position.y=h/2;b.castShadow=true;b.receiveShadow=true;g.add(b);const cap=new THREE.Mesh(new THREE.BoxGeometry(w+.2,.22,d+.2),roof);cap.position.y=h+.1;g.add(cap);for(let y=1.2;y<h-0.4;y+=1.7){for(let xx=-w/2+.7;xx<w/2-.3;xx+=1.4){const win=new THREE.Mesh(new THREE.BoxGeometry(.55,.65,.06),windowMat);win.position.set(xx,y,d/2+.035);g.add(win)}}g.position.set(x,0,z);scene.add(g);obstacles.push({x,z,w,d});}
-for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){if(Math.abs(x)+Math.abs(z)<2)continue;block(x*24,z*24,9,7+(Math.abs(x*3+z*5)%4)*2,9,[0x71899a,0x8c9ca3,0x657d8b][(x+z+8+6)%3]);}
-for(let i=-2;i<=2;i++){const lane=new THREE.Mesh(new THREE.BoxGeometry(5,.04,115),road);lane.position.set(i*18,.025,0);scene.add(lane);const lane2=new THREE.Mesh(new THREE.BoxGeometry(115,.04,5),road);lane2.position.set(0,.026,i*18);scene.add(lane2)}
+// نقشهٔ سه‌بعدی شهری خارجی (CC0)؛ در صورت خطای دانلود، محیط سادهٔ قبلی به‌عنوان پشتیبان ساخته می‌شود.
+let cityLoaded=false;
+const cityLoader=new GLTFLoader();
+cityLoader.load('https://cdn.3dassets.dev/assets/24928/v1/model.glb',(gltf)=>{
+  const city=gltf.scene;
+  const bounds=new THREE.Box3().setFromObject(city);
+  const size=bounds.getSize(new THREE.Vector3());
+  const center=bounds.getCenter(new THREE.Vector3());
+  const span=Math.max(size.x,size.z)||1;
+  const scale=96/span;
+  city.scale.setScalar(scale);
+  city.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  city.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(city);cityLoaded=true;
+  toast('نقشهٔ سه‌بعدی شهر بارگذاری شد!');
+},undefined,(err)=>{
+  console.warn('City GLB load failed',err);
+  for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){if(Math.abs(x)+Math.abs(z)<2)continue;block(x*24,z*24,9,7+(Math.abs(x*3+z*5)%4)*2,9,[0x71899a,0x8c9ca3,0x657d8b][(x+z+8+6)%3]);}
+  for(let i=-2;i<=2;i++){const lane=new THREE.Mesh(new THREE.BoxGeometry(5,.04,115),road);lane.position.set(i*18,.025,0);scene.add(lane);const lane2=new THREE.Mesh(new THREE.BoxGeometry(115,.04,5),road);lane2.position.set(0,.026,i*18);scene.add(lane2)}
+  toast('نقشهٔ جدید بارگذاری نشد؛ محیط قبلی فعال شد.');
+});
 const plaza=new THREE.Mesh(new THREE.CylinderGeometry(10,10,.3,48),material(0x91aeb2));plaza.position.y=.15;scene.add(plaza);
 for(let i=0;i<24;i++){const a=i*Math.PI/12,r=28+(i%3)*5,x=Math.cos(a)*r,z=Math.sin(a)*r;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,8),material(0x70513a));trunk.position.set(x,1,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),material(0x3f8067));crown.position.set(x,2.7,z);crown.castShadow=true;scene.add(crown)}
 const tokens=[];const tokenMaterial=new THREE.MeshStandardMaterial({color:0x68fff0,emissive:0x12b9ae,emissiveIntensity:2,metalness:.3,roughness:.2});
