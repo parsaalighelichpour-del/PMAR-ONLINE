@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'pmar-open-world-game-development-v5.zip'
+      - 'Pmar.zip'
       - '.github/workflows/build-pmar-world-v5.yml'
   workflow_dispatch:
 
@@ -30,7 +30,7 @@ jobs:
       - name: Extract version 5 project
         run: |
           mkdir -p source-v5
-          unzip -oq pmar-open-world-game-development-v5.zip -d source-v5
+          unzip -oq Pmar.zip -d source-v5
       - name: Build or prepare browser game
         shell: bash
         run: |
@@ -61,5 +61,5 @@ jobs:
       - name: Commit version 5 browser build
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: 'Build PMAR World version 5 from development ZIP'
+          commit_message: 'Build PMAR World version 5 from Pmar.zip'
           file_pattern: 'version5/**'
