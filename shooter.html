@@ -143,7 +143,15 @@ const plaza=new THREE.Mesh(new THREE.CylinderGeometry(10,10,.3,48),material(0x91
 for(let i=0;i<24;i++){const a=i*Math.PI/12,r=28+(i%3)*5,x=Math.cos(a)*r,z=Math.sin(a)*r;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,8),material(0x70513a));trunk.position.set(x,1,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),material(0x3f8067));crown.position.set(x,2.7,z);crown.castShadow=true;scene.add(crown)}
 const tokens=[];const tokenMaterial=new THREE.MeshStandardMaterial({color:0x68fff0,emissive:0x12b9ae,emissiveIntensity:2,metalness:.3,roughness:.2});
 for(let i=0;i<12;i++){const a=i*Math.PI/6,r=13+(i%3)*5;const t=new THREE.Mesh(new THREE.OctahedronGeometry(.65),tokenMaterial);t.position.set(Math.cos(a)*r,1.1,Math.sin(a)*r);t.castShadow=true;scene.add(t);tokens.push(t)}
-const player={x:0,z:12};function blocked(x,z){return obstacles.some(o=>Math.abs(x-o.x)<o.w/2+.65&&Math.abs(z-o.z)<o.d/2+.65)}
+const player={x:0,z:12};
+// آواتار سوم‌شخص: بدن شخصیت هم‌جهت با چرخش ماوس می‌چرخد
+const playerAvatar=new THREE.Group();
+const avatarBody=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.82,6,12),material(0x2587c7));avatarBody.position.y=1.05;avatarBody.castShadow=true;playerAvatar.add(avatarBody);
+const avatarHead=new THREE.Mesh(new THREE.SphereGeometry(.27,18,14),material(0xe4b895));avatarHead.position.y=1.82;avatarHead.castShadow=true;playerAvatar.add(avatarHead);
+const avatarBackpack=new THREE.Mesh(new THREE.BoxGeometry(.48,.52,.22),material(0x20394d));avatarBackpack.position.set(0,1.08,-.38);playerAvatar.add(avatarBackpack);
+const avatarLegMat=material(0x263e58);for(const sx of [-.19,.19]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.19,.62,.22),avatarLegMat);leg.position.set(sx,.36,0);playerAvatar.add(leg)}
+scene.add(playerAvatar);
+function blocked(x,z){return obstacles.some(o=>Math.abs(x-o.x)<o.w/2+.65&&Math.abs(z-o.z)<o.d/2+.65)}
 renderer.domElement.addEventListener('click',()=>{if(playing&&document.pointerLockElement!==renderer.domElement&&renderer.domElement.requestPointerLock)renderer.domElement.requestPointerLock()});
 addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.0018))}});
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&playing&&camera.position.y<=1.71)vy=7.2});
@@ -153,12 +161,16 @@ async function leaveRoom(){if(channel){try{await channel.untrack();await client(
 addEventListener('beforeunload',()=>{if(channel)client().removeChannel(channel)});
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000||0,.04);last=now;
 if(playing){let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);const l=Math.hypot(forward,side)||1;forward/=l;side/=l;const speed=7.2;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt,dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*speed*dt;const nx=THREE.MathUtils.clamp(player.x+dx,-55,55),nz=THREE.MathUtils.clamp(player.z+dz,-55,55);if(!blocked(nx,player.z))player.x=nx;if(!blocked(player.x,nz))player.z=nz;
-vy-=18*dt;camera.position.y=Math.max(1.7,camera.position.y+vy*dt);if(camera.position.y<=1.7)vy=0;camera.position.x=player.x;camera.position.z=player.z;camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+vy-=18*dt;camera.position.y=Math.max(1.7,camera.position.y+vy*dt);if(camera.position.y<=1.7)vy=0;playerAvatar.position.set(player.x,0,player.z);playerAvatar.rotation.y=yaw;
+// دوربین پشت سر شخصیت قرار می‌گیرد تا چرخش بدن با حرکت ماوس دیده شود
+const followDistance=5.2,followHeight=2.7;
+camera.position.set(player.x-Math.sin(yaw)*followDistance,followHeight,player.z+Math.cos(yaw)*followDistance);
+const lookTarget=new THREE.Vector3(player.x,1.45+pitch*2.2,player.z);camera.lookAt(lookTarget);
 tokens.forEach(t=>{if(t.visible){t.rotation.y+=dt*1.6;t.position.y=1.1+Math.sin(now*.002+t.position.x)*.18;if(t.position.distanceTo(new THREE.Vector3(player.x,1.5,player.z))<1.35){t.visible=false;score++;energy=Math.min(10,energy+1);updateHud();if(channel)channel.send({type:'broadcast',event:'score',payload:{id:user.id}})}}});
 sendClock+=dt;heartbeatClock+=dt;if(channel&&sendClock>.1){sendClock=0;channel.send({type:'broadcast',event:'state',payload:{id:user.id,x:player.x,z:player.z,yaw,score,energy}})}if(channel&&heartbeatClock>5){heartbeatClock=0;roomRpc('pmar_heartbeat',{}).catch(()=>{})}
 if(remote&&now-remoteLast>6000)remote.visible=false;
 }
-camera.position.x=playing?player.x:0;camera.position.z=playing?player.z:12;camera.rotation.order='YXZ';if(!playing){camera.rotation.y=now*.00005;camera.rotation.x=0}
+if(!playing){camera.position.set(0,3.2,18);camera.lookAt(0,1,0);playerAvatar.position.set(0,0,12);playerAvatar.rotation.y=0}
 renderer.render(scene,camera)}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
