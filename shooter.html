@@ -28,12 +28,12 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #45677e;backgr
 </head>
 <body>
 <div id="game"></div><div id="crosshair"></div>
-<div class="hud"><div class="panel"><div class="brand">PMAR · ARENA</div><div class="sub" id="netState">آمادهٔ اتصال</div><div class="energy"><i id="energyBar"></i></div></div><div class="panel stats"><div class="stat"><b id="energyText">۱۰ / ۱۰</b><span>انرژی</span></div><div class="stat"><b id="score">۰</b><span>نشان‌ها</span></div><div class="stat"><b id="players">۰ / ۲</b><span>بازیکنان</span></div></div></div>
-<div id="help" class="panel">W A S D: حرکت · ماوس: نگاه · Space: پرش<br>برای قفل شدن نشانگر، داخل محیط کلیک کن. نشان‌های نورانی را جمع کن.</div>
+<div class="hud"><div class="panel"><div class="brand">PMAR · ARENA</div><div class="sub" id="netState">آمادهٔ اتصال</div><div class="energy"><i id="energyBar"></i></div></div><div class="panel stats"><div class="stat"><b id="energyText">۱۰ / ۱۰</b><span>انرژی</span></div><div class="stat"><b id="score">۰</b><span>امتیاز</span></div><div class="stat"><b id="players">۰ / ۲</b><span>بازیکنان</span></div></div></div>
+<div id="help" class="panel">W A S D: حرکت · ماوس: نگاه · Space: پرش · E: پالس نور<br>با پالس نور، گوی‌ها و هدف‌های هندسی بی‌جان را فعال کن.</div>
 <div id="toast"></div>
 <div id="touch"><button data-k="w">▲</button><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
 <div id="menu"><div class="card"><div class="brand">PMAR · GAME 02</div><h1>آرنای آنلاین دونفره</h1>
-<p class="desc">اتاق خصوصی بساز و کدش را برای دوستت بفرست، یا با کد دوستت وارد شو. هر بازیکن ۱۰ واحد انرژی دارد. رقابت با جمع‌آوری نشان‌های نورانی انجام می‌شود.</p>
+<p class="desc">اتاق خصوصی بساز و کدش را برای دوستت بفرست. در محلهٔ سه‌بعدی گشت‌وگذار کن و با پالس نور، هدف‌های هندسی بی‌جان را فعال کن؛ امتیازها آنلاین ثبت می‌شوند.</p>
 <input id="nickname" maxlength="24" placeholder="نام نمایشی شما" value="بازیکن">
 <div class="row"><button id="create">ساخت اتاق خصوصی</button><button id="joinToggle" class="secondary">ورود با کد</button></div>
 <div id="joinBox" class="hidden"><input id="codeInput" maxlength="6" placeholder="کد ۶ رقمی اتاق"><button id="join">ورود به اتاق</button></div>
@@ -64,7 +64,7 @@ function showRoom(){$('roomBox').classList.remove('hidden');$('roomCode').textCo
 async function connectRoom(){const c=client();channel=c.channel('pmar-room:'+roomId,{config:{private:true,presence:{key:user.id},broadcast:{ack:true}}});
 channel.on('presence',{event:'sync'},()=>{const state=channel.presenceState();const count=Object.keys(state).length;$('players').textContent=fa(Math.min(count,2))+' / ۲';if(count>=2)$('roomStatus').textContent='دو بازیکن متصل‌اند؛ آمادهٔ شروع!';});
 channel.on('broadcast',{event:'state'},({payload})=>{if(!payload||payload.id===user.id)return;updateRemote(payload)});
-channel.on('broadcast',{event:'score'},({payload})=>{if(payload&&payload.id!==user.id)toast('دوستت یک نشان جمع کرد!')});
+channel.on('broadcast',{event:'score'},({payload})=>{if(payload&&payload.id!==user.id)toast('دوستت یک هدف نورانی را فعال کرد!')});
 await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error('اتصال اتاق بیش از حد طول کشید.')),12000);channel.subscribe(async status=>{if(status==='SUBSCRIBED'){clearTimeout(timeout);await channel.track({id:user.id,name:$('nickname').value.trim()||'بازیکن',online:true});resolve()}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){clearTimeout(timeout);reject(new Error('اتصال خصوصی رد شد؛ ورود ناشناس یا سیاست‌های Realtime را بررسی کن.'))}})});
 joined=true;setNet('متصل · اتاق '+roomCode); }
 function makeRemote(){if(remote)return remote;remote=new THREE.Group();const m=new THREE.MeshStandardMaterial({color:0xffb35c,roughness:.7});const dark=new THREE.MeshStandardMaterial({color:0x263e56});const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.75,5,10),m);body.position.y=1.05;remote.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0xf0c9a6}));head.position.y=1.78;remote.add(head);const pack=new THREE.Mesh(new THREE.BoxGeometry(.48,.52,.2),dark);pack.position.set(0,1.1,-.38);remote.add(pack);scene.add(remote);return remote}
@@ -141,8 +141,33 @@ loadStreetProp('street_palm_tree',[[-58,-15],[58,15],[-15,58],[15,-58]],1);
 loadStreetProp('town_square_fountain',[[0,0]],1);
 const plaza=new THREE.Mesh(new THREE.CylinderGeometry(10,10,.3,48),material(0x91aeb2));plaza.position.y=.15;scene.add(plaza);
 for(let i=0;i<24;i++){const a=i*Math.PI/12,r=28+(i%3)*5,x=Math.cos(a)*r,z=Math.sin(a)*r;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,8),material(0x70513a));trunk.position.set(x,1,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),material(0x3f8067));crown.position.set(x,2.7,z);crown.castShadow=true;scene.add(crown)}
-const tokens=[];const tokenMaterial=new THREE.MeshStandardMaterial({color:0x68fff0,emissive:0x12b9ae,emissiveIntensity:2,metalness:.3,roughness:.2});
-for(let i=0;i<12;i++){const a=i*Math.PI/6,r=13+(i%3)*5;const t=new THREE.Mesh(new THREE.OctahedronGeometry(.65),tokenMaterial);t.position.set(Math.cos(a)*r,1.1,Math.sin(a)*r);t.castShadow=true;scene.add(t);tokens.push(t)}
+const targets=[];
+const targetCoreMat=new THREE.MeshStandardMaterial({color:0x74f7ff,emissive:0x18b9d1,emissiveIntensity:2.2,metalness:.25,roughness:.2});
+const targetRingMat=new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0x9b5b13,emissiveIntensity:1.1,metalness:.35,roughness:.25});
+for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,r=14+(i%3)*5;
+  const g=new THREE.Group();g.position.set(Math.cos(a)*r,1.65,Math.sin(a)*r);
+  const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.58,1),targetCoreMat);core.userData.targetGroup=g;g.add(core);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.86,.09,8,24),targetRingMat);g.add(ring);
+  g.userData.core=core;g.userData.active=true;g.userData.cooldown=0;scene.add(g);targets.push(g);
+}
+const pulseRaycaster=new THREE.Raycaster();
+let pulseFlash=null,pulseFlashUntil=0;
+function useLightPulse(){
+  if(!playing)return;
+  pulseRaycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+  const hits=pulseRaycaster.intersectObjects(targets.filter(t=>t.userData.active).map(t=>t.userData.core),false);
+  if(hits.length&&hits[0].distance<55){
+    const target=hits[0].object.userData.targetGroup;
+    target.userData.active=false;target.visible=false;target.userData.cooldown=performance.now()+1800;
+    score++;updateHud();
+    if(channel)channel.send({type:'broadcast',event:'score',payload:{id:user.id}});
+    toast('هدف نورانی فعال شد! +۱ امتیاز');
+    const points=[camera.position.clone(),hits[0].point.clone()];
+    const beam=new THREE.BufferGeometry().setFromPoints(points);
+    pulseFlash=new THREE.Line(beam,new THREE.LineBasicMaterial({color:0x8ffaff,transparent:true,opacity:.95}));scene.add(pulseFlash);pulseFlashUntil=performance.now()+130;
+  }else toast('هدف هندسی در مرکز دید نیست؛ جهت دوربین را تنظیم کن.');
+}
 const player={x:0,z:12};
 // آواتار سوم‌شخص: بدن شخصیت هم‌جهت با چرخش ماوس می‌چرخد
 const playerAvatar=new THREE.Group();
@@ -158,7 +183,7 @@ addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domEl
   yaw-=e.movementX*.0022;
   pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.0018));
 }});
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&playing&&camera.position.y<=1.71)vy=7.2});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(e.code==='Space'&&playing&&camera.position.y<=1.71)vy=7.2;if(k==='e'&&!e.repeat)useLightPulse()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('#touch button').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
 async function leaveRoom(){if(channel){try{await channel.untrack();await client().removeChannel(channel)}catch(e){}channel=null}if(joined){try{await roomRpc('pmar_leave_room',{})}catch(e){}}joined=false}
@@ -170,7 +195,8 @@ vy-=18*dt;camera.position.y=Math.max(1.7,camera.position.y+vy*dt);if(camera.posi
 // نمای اول‌شخص: دوربین در ارتفاع چشم بازیکن و چرخش مستقیم با ماوس
 camera.position.set(player.x,1.7,player.z);
 camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
-tokens.forEach(t=>{if(t.visible){t.rotation.y+=dt*1.6;t.position.y=1.1+Math.sin(now*.002+t.position.x)*.18;if(t.position.distanceTo(new THREE.Vector3(player.x,1.5,player.z))<1.35){t.visible=false;score++;energy=Math.min(10,energy+1);updateHud();if(channel)channel.send({type:'broadcast',event:'score',payload:{id:user.id}})}}});
+targets.forEach(t=>{t.rotation.y+=dt*.7;t.position.y=1.65+Math.sin(now*.0018+t.position.x)*.16;if(!t.userData.active&&now>=t.userData.cooldown){t.userData.active=true;t.visible=true;}});
+if(pulseFlash&&now>pulseFlashUntil){scene.remove(pulseFlash);pulseFlash.geometry.dispose();pulseFlash.material.dispose();pulseFlash=null;}
 sendClock+=dt;heartbeatClock+=dt;if(channel&&sendClock>.1){sendClock=0;channel.send({type:'broadcast',event:'state',payload:{id:user.id,x:player.x,z:player.z,yaw,score,energy}})}if(channel&&heartbeatClock>5){heartbeatClock=0;roomRpc('pmar_heartbeat',{}).catch(()=>{})}
 if(remote&&now-remoteLast>6000)remote.visible=false;
 }
