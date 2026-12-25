@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'pmar-open-world-game-design.zip'
+      - 'pmar-open-world-game-development.zip'
       - '.github/workflows/build-pmar-world-v4.yml'
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-pmar-world-v4
+  group: build-pmar-world-builds
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - name: Extract version 4 project
         run: |
           mkdir -p source-v4
-          unzip -oq pmar-open-world-game-design.zip -d source-v4
+          unzip -oq pmar-open-world-game-development.zip -d source-v4
           echo "Extracted files:"
           find source-v4 -maxdepth 4 -type f | head -80
 
@@ -72,5 +72,5 @@ jobs:
       - name: Commit version 4 browser build
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: 'Build PMAR World version 4 from design ZIP'
+          commit_message: 'Build PMAR World version 4 from development ZIP'
           file_pattern: 'version4/**'
