@@ -80,52 +80,65 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(130,130),material(0x526d67))
 const road=material(0x303d49),wall=material(0x758b96),roof=material(0x304b5c),windowMat=new THREE.MeshStandardMaterial({color:0x9be4ef,emissive:0x1b5b6b,emissiveIntensity:.45,roughness:.3});
 const obstacles=[];
 function block(x,z,w,h,d,col=0x71899a){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(col));b.position.y=h/2;b.castShadow=true;b.receiveShadow=true;g.add(b);const cap=new THREE.Mesh(new THREE.BoxGeometry(w+.2,.22,d+.2),roof);cap.position.y=h+.1;g.add(cap);for(let y=1.2;y<h-0.4;y+=1.7){for(let xx=-w/2+.7;xx<w/2-.3;xx+=1.4){const win=new THREE.Mesh(new THREE.BoxGeometry(.55,.65,.06),windowMat);win.position.set(xx,y,d/2+.035);g.add(win)}}g.position.set(x,0,z);scene.add(g);obstacles.push({x,z,w,d});}
-// نقشهٔ مستقل با حال‌وهوای بازی‌های شهری کلاسیک اواخر دههٔ ۹۰
-const concrete=material(0x9b9586),sand=material(0xb9a98c),brick=material(0x966d58),blueWall=material(0x71838a),darkTrim=material(0x41494b),asphalt=material(0x343b3e),glass=material(0x617b80,.35);
-function retroBuilding(x,z,w,d,h,facade=concrete){
-  const g=new THREE.Group();
-  const base=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),facade);base.position.y=h/2;base.castShadow=true;base.receiveShadow=true;g.add(base);
-  const roofEdge=new THREE.Mesh(new THREE.BoxGeometry(w+.35,.28,d+.35),darkTrim);roofEdge.position.y=h+.14;g.add(roofEdge);
-  const door=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.4,.12),darkTrim);door.position.set(0,1.2,d/2+.07);g.add(door);
-  for(let y=2.1;y<h-1;y+=2.15){
-    for(let xx=-w/2+1.25;xx<w/2-.6;xx+=2.4){
-      const win=new THREE.Mesh(new THREE.BoxGeometry(1.15,1.05,.1),glass);win.position.set(xx,y,d/2+.08);g.add(win);
-      const lintel=new THREE.Mesh(new THREE.BoxGeometry(1.35,.14,.16),darkTrim);lintel.position.set(xx,y+.6,d/2+.08);g.add(lintel);
+// محیط شهری رترو با مدل‌های واقعی GLB از مجموعهٔ عمومی CC0
+// منبع مدل‌ها: kayquer/retro-town-buildings-low-poly-3d (مجوز CC0 1.0)
+const asphalt=material(0x343b3e),sidewalk=material(0xaaa18d),linePaint=material(0xd8d0b5);
+function roadStrip(x,z,w,d){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.07,d),asphalt);
+  m.position.set(x,.035,z);m.receiveShadow=true;scene.add(m);
+}
+function addRoadMarkings(){
+  for(let lane=-2;lane<=2;lane++){
+    const x=lane*22,z=lane*22;
+    roadStrip(x,0,7,130);roadStrip(0,z,130,7);
+    for(let t=-58;t<=58;t+=12){
+      const a=new THREE.Mesh(new THREE.BoxGeometry(.18,.025,4),linePaint);
+      a.position.set(x,.09,t);scene.add(a);
+      const b=new THREE.Mesh(new THREE.BoxGeometry(4,.025,.18),linePaint);
+      b.position.set(t,.09,z);scene.add(b);
     }
   }
-  g.position.set(x,0,z);scene.add(g);obstacles.push({x,z,w,d});
 }
-function roadStrip(x,z,w,d){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.06,d),asphalt);m.position.set(x,.04,z);m.receiveShadow=true;scene.add(m);
+addRoadMarkings();
+const assetBase='https://cdn.jsdelivr.net/gh/kayquer/retro-town-buildings-low-poly-3d@main/models/';
+const assetLoader=new GLTFLoader();
+let loadedAssets=0,failedAssets=0;
+function loadTownAsset(file,placements,footprint){
+  assetLoader.load(assetBase+file+'.glb',gltf=>{
+    placements.forEach(([x,z,rot=0])=>{
+      const model=gltf.scene.clone(true);
+      model.position.set(x,0,z);model.rotation.y=rot;
+      model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material)o.material.side=THREE.FrontSide;}});
+      scene.add(model);
+      obstacles.push({x,z,w:footprint[0],d:footprint[1]});
+    });
+    loadedAssets++;
+    if(loadedAssets>=8)toast('محلهٔ سه‌بعدی رترو بارگذاری شد!');
+  },undefined,err=>{failedAssets++;console.warn('Town asset failed:',file,err);if(failedAssets>=4)toast('بخشی از مدل‌ها بارگذاری نشدند؛ اینترنت را بررسی کن.')});
 }
-function wallSegment(x,z,w,d,h=3.5){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),sand);m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+// هشت قطعهٔ واقعی شهر: خانه، مغازه، ساختمان اداری و انبار
+loadTownAsset('house_with_yard_1',[[-44,-44,0]], [13,24]);
+loadTownAsset('two_storey_house_2',[[0,-44,Math.PI]], [13,24]);
+loadTownAsset('house_with_yard_3',[[44,-44,0]], [13,24]);
+loadTownAsset('street_shop_1',[[-44,0,Math.PI/2]], [18,14]);
+loadTownAsset('low_rise_building',[[44,0,-Math.PI/2]], [20,16]);
+loadTownAsset('downtown_office_building',[[-44,44,Math.PI]], [23,18]);
+loadTownAsset('street_shop_3',[[0,44,Math.PI]], [19,14]);
+loadTownAsset('industrial_warehouse_1',[[44,44,Math.PI/2]], [30,36]);
+// وسایل خیابانی واقعی: چراغ، خودرو و نخل
+function loadStreetProp(file,placements,scale=1){
+  assetLoader.load(assetBase+file+'.glb',gltf=>{
+    placements.forEach(([x,z,rot=0])=>{
+      const prop=gltf.scene.clone(true);prop.position.set(x,0,z);prop.rotation.y=rot;prop.scale.setScalar(scale);
+      prop.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+      scene.add(prop);
+    });
+  },undefined,err=>console.warn('Street prop failed:',file,err));
 }
-roadStrip(0,0,118,118);
-for(let i=-2;i<=2;i++){
-  roadStrip(i*20,0,7,118);
-  roadStrip(0,i*20,118,7);
-}
-// ساختمان‌های مستقل با نماهای قدیمی و رنگ‌های خاکی
-retroBuilding(-43,-43,18,16,13,brick);
-retroBuilding(0,-44,17,15,17,concrete);
-retroBuilding(43,-43,18,16,11,blueWall);
-retroBuilding(-43,0,17,18,15,sand);
-retroBuilding(43,0,17,18,14,brick);
-retroBuilding(-43,43,18,16,12,blueWall);
-retroBuilding(0,44,17,15,14,brick);
-retroBuilding(43,43,18,16,16,concrete);
-// دیوارهای کوتاه تزئینی، جدول و فضای سبز؛ مسیرهای پیاده‌روی باز می‌مانند
-for(let i=0;i<4;i++){
-  const x=-27+i*18;
-  wallSegment(x,-11,7,.6,1.1);
-  wallSegment(x,11,7,.6,1.1);
-}
-const curbMat=material(0xc0b8a5);
-for(let i=-2;i<=2;i++){
-  const curb=new THREE.Mesh(new THREE.BoxGeometry(.35,.18,118),curbMat);curb.position.set(i*20+3.8,.12,0);scene.add(curb);
-  const curb2=new THREE.Mesh(new THREE.BoxGeometry(118,.18,.35),curbMat);curb2.position.set(0,.12,i*20+3.8);scene.add(curb2);
-}
+loadStreetProp('street_light',[[-17,-17],[17,-17],[-17,17],[17,17],[-17,50],[17,50]],1);
+loadStreetProp('parked_car',[[-13,-28],[13,28],[-28,13],[28,-13]],1);
+loadStreetProp('street_palm_tree',[[-58,-15],[58,15],[-15,58],[15,-58]],1);
+loadStreetProp('town_square_fountain',[[0,0]],1);
 const plaza=new THREE.Mesh(new THREE.CylinderGeometry(10,10,.3,48),material(0x91aeb2));plaza.position.y=.15;scene.add(plaza);
 for(let i=0;i<24;i++){const a=i*Math.PI/12,r=28+(i%3)*5,x=Math.cos(a)*r,z=Math.sin(a)*r;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,2,8),material(0x70513a));trunk.position.set(x,1,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),material(0x3f8067));crown.position.set(x,2.7,z);crown.castShadow=true;scene.add(crown)}
 const tokens=[];const tokenMaterial=new THREE.MeshStandardMaterial({color:0x68fff0,emissive:0x12b9ae,emissiveIntensity:2,metalness:.3,roughness:.2});
