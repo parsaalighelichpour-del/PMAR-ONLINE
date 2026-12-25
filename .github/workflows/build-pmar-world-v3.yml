@@ -1,0 +1,82 @@
+name: Build PMAR World Version 3
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pmar-open-world-game-development.zip'
+      - '.github/workflows/build-pmar-world-v3.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pmar-world-v3
+  cancel-in-progress: true
+
+jobs:
+  build-v3:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract version 3 project
+        run: |
+          mkdir -p source-v3
+          unzip -oq pmar-open-world-game-development.zip -d source-v3
+          echo "Extracted files:"
+          find source-v3 -maxdepth 3 -type f | head -80
+
+      - name: Build or prepare browser game
+        shell: bash
+        run: |
+          set -e
+          PROJECT_DIR="$(dirname "$(find source-v3 -maxdepth 5 -name package.json -print -quit)")"
+          if [ "$PROJECT_DIR" = "." ] || [ "$PROJECT_DIR" = "source-v3" ]; then
+            PROJECT_DIR="source-v3"
+          fi
+
+          if [ -f "$PROJECT_DIR/package.json" ]; then
+            cd "$PROJECT_DIR"
+            if [ -f package-lock.json ]; then
+              npm ci --no-audit --no-fund
+            else
+              npm install --no-audit --no-fund
+            fi
+            if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then
+              npm run build
+            fi
+            cd "$GITHUB_WORKSPACE"
+            OUTPUT_DIR=""
+            for candidate in "$PROJECT_DIR/dist" "$PROJECT_DIR/build" "$PROJECT_DIR/out"; do
+              if [ -f "$candidate/index.html" ]; then OUTPUT_DIR="$candidate"; break; fi
+            done
+            if [ -z "$OUTPUT_DIR" ]; then
+              OUTPUT_DIR="$PROJECT_DIR"
+            fi
+          else
+            HTML_FILE="$(find source-v3 -maxdepth 5 -iname 'index.html' -print -quit)"
+            test -n "$HTML_FILE"
+            OUTPUT_DIR="$(dirname "$HTML_FILE")"
+          fi
+
+          test -f "$OUTPUT_DIR/index.html"
+          rm -rf version3
+          mkdir -p version3
+          cp -a "$OUTPUT_DIR"/. version3/
+          # Make root-relative assets work under the GitHub Pages project path.
+          sed -i -E 's/(src|href)=(["\x27])\/(assets|static|_next|js|css|images|img)\//\1=\2.\/\3\//g' version3/index.html
+          test -s version3/index.html
+
+      - name: Commit version 3 browser build
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: 'Build PMAR World version 3 from development ZIP'
+          file_pattern: 'version3/**'
