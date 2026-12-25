@@ -153,7 +153,17 @@ const avatarLegMat=material(0x263e58);for(const sx of [-.19,.19]){const leg=new 
 scene.add(playerAvatar);
 function blocked(x,z){return obstacles.some(o=>Math.abs(x-o.x)<o.w/2+.65&&Math.abs(z-o.z)<o.d/2+.65)}
 renderer.domElement.addEventListener('click',()=>{if(playing&&document.pointerLockElement!==renderer.domElement&&renderer.domElement.requestPointerLock)renderer.domElement.requestPointerLock()});
-addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.0018))}});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&playing){
+// حرکت افقی ماوس علاوه بر چرخاندن دید، بازیکن را نیز به همان سمت جابه‌جا می‌کند
+const mx=e.movementX;
+yaw-=mx*.0022;
+const strafe=-mx*.012;
+const nx=THREE.MathUtils.clamp(player.x+Math.cos(yaw)*strafe,-55,55);
+const nz=THREE.MathUtils.clamp(player.z+Math.sin(yaw)*strafe,-55,55);
+if(!blocked(nx,player.z))player.x=nx;
+if(!blocked(player.x,nz))player.z=nz;
+pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.0018));
+}});
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&playing&&camera.position.y<=1.71)vy=7.2});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('#touch button').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
