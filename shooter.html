@@ -72,7 +72,20 @@ function updateRemote(p){makeRemote();remote.position.set(Number(p.x)||0,0,Numbe
 $('create').onclick=createRoom;$('joinToggle').onclick=()=>$('joinBox').classList.toggle('hidden');$('join').onclick=joinRoom;$('back').onclick=()=>location.href='./index.html';$('play').onclick=()=>{playing=true;menu.classList.add('hidden');toast('برای شروع حرکت، داخل محیط کلیک کن.');};
 const root=$('game');if(!THREE){toast('برای محیط سه‌بعدی اتصال اینترنت لازم است.');return}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ac4d5);scene.fog=new THREE.Fog(0x9ac4d5,45,145);
-const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,220);camera.position.set(0,1.7,12);
+const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,220);camera.position.set(0,1.7,12);scene.add(camera);
+// ابزار نمایشی پالس نور در گوشهٔ پایین تصویر؛ بدون شکل یا عملکرد سلاح واقعی
+const pulseTool=new THREE.Group();
+const toolBody=new THREE.Mesh(new THREE.BoxGeometry(.24,.18,.48),new THREE.MeshStandardMaterial({color:0x263e56,metalness:.72,roughness:.28}));
+pulseTool.add(toolBody);
+const toolTop=new THREE.Mesh(new THREE.BoxGeometry(.19,.07,.27),new THREE.MeshStandardMaterial({color:0x4c7188,metalness:.65,roughness:.25}));
+toolTop.position.set(0,.115,-.035);pulseTool.add(toolTop);
+const toolOrb=new THREE.Mesh(new THREE.SphereGeometry(.105,18,14),new THREE.MeshStandardMaterial({color:0x78f7ff,emissive:0x20d9ee,emissiveIntensity:2.8,roughness:.18}));
+toolOrb.position.set(0,.02,-.29);pulseTool.add(toolOrb);
+const toolRing=new THREE.Mesh(new THREE.TorusGeometry(.16,.025,8,24),new THREE.MeshStandardMaterial({color:0x8ffaff,emissive:0x28cde0,emissiveIntensity:1.6,metalness:.5}));
+toolRing.position.set(0,.02,-.29);pulseTool.add(toolRing);
+const toolSideMat=new THREE.MeshStandardMaterial({color:0x69d8e8,emissive:0x126b83,emissiveIntensity:.8,metalness:.6});
+for(const sx of [-.145,.145]){const fin=new THREE.Mesh(new THREE.BoxGeometry(.035,.12,.3),toolSideMat);fin.position.set(sx,0,-.04);pulseTool.add(fin)}
+pulseTool.position.set(.48,-.38,-.82);pulseTool.rotation.set(-.12,-.18,.06);camera.add(pulseTool);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe4f6ff,0x40536a,2.1));const sun=new THREE.DirectionalLight(0xfff0d7,2.3);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
 const material=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
