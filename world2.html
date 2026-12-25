@@ -4219,7 +4219,8 @@ void main(){
   if(!a||g.mode!=="play"&&g.state!=="play")return;
   const now=Date.now();if(now-lastSent<80)return;lastSent=now;
   const payload={id:user.id,display_name:$("pmar-name")?.value.trim()||"بازیکن",game_version:VERSION,x:a.x,y:a.y,z:a.z,yaw:a.yaw,inVehicle:a.inVehicle,travel:localTravel,updated_at:now};
-  if(lastPosition){const dx=a.x-lastPosition.x,dy=a.y-lastPosition.y,dz=a.z-lastPosition.z,dist=Math.hypot(dx,dy,dz);if(Number.isFinite(dist)&&dist>.08)localTravel+=Math.min(dist,8);}lastPosition={x:a.x,y:a.y,z:a.z};\n  const result=await channel.send({type:"broadcast",event:"player_state",payload:{...payload,travel:localTravel}});updateMission();
+  if(lastPosition){const dx=a.x-lastPosition.x,dy=a.y-lastPosition.y,dz=a.z-lastPosition.z,dist=Math.hypot(dx,dy,dz);if(Number.isFinite(dist)&&dist>.08)localTravel+=Math.min(dist,8);}lastPosition={x:a.x,y:a.y,z:a.z};
+  const result=await channel.send({type:"broadcast",event:"player_state",payload:{...payload,travel:localTravel}});updateMission();
   if(result!=="ok")console.warn("PMAR state broadcast:",result);
  }
  function onRemote(payload){
@@ -4259,7 +4260,7 @@ void main(){
   beat=setInterval(()=>{if(roomId)client.rpc("pmar_world_heartbeat",{p_room_id:roomId});},25000);
   if(sendLoop)clearInterval(sendLoop);sendLoop=setInterval(()=>sendState().catch(console.warn),100);
   if(renderLoop)clearInterval(renderLoop);renderLoop=setInterval(()=>{
-   const g=game();if(g){ensureRemote(g);updateRemote(g);updateNameplate(g);}radar();
+   const g=game();if(g){ensureRemote(g);updateRemote(g);updateNameplate(g);}radar();updateMission();
   },50);
   status("اتاق وصل است؛ وارد بازی شو تا دوستت در دنیای سه‌بعدی دیده شود.");
  }
