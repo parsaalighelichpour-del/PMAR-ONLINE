@@ -56,6 +56,8 @@ jobs:
           cp -a "$OUTPUT_DIR"/. version6/
           sed -i -E 's/(src|href)=(["\x27])\/(assets|static|_next|js|css|images|img)\//\1=\2.\/\3\//g' version6/index.html
           test -s version6/index.html
+      - name: Sync latest main before commit
+        run: git pull --rebase origin main
       - name: Commit version 6 browser build
         uses: stefanzweifel/git-auto-commit-action@v6
         with:
