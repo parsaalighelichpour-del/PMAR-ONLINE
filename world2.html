@@ -4079,6 +4079,51 @@ void main(){
 (()=> {
  const VERSION="world2", URL="https://itlbnqxmfsggimriwlgz.supabase.co", KEY="sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g";
  const $=id=>document.getElementById(id);
+ const style=document.createElement("style");
+ style.textContent=`
+ #pmar-online-toggle{position:fixed;z-index:10001;top:14px;right:14px;border:1px solid #60a5fa;background:#0b1220ee;color:#eaf3ff;padding:10px 15px;border-radius:12px;font:700 14px system-ui;cursor:pointer;box-shadow:0 8px 30px #0008}
+ #pmar-online-panel{position:fixed;z-index:10000;top:60px;right:14px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 78px);overflow:auto;background:#0b1220f5;color:#eaf3ff;border:1px solid #475569;border-radius:16px;padding:16px;box-shadow:0 18px 50px #000a;font:14px system-ui;display:none;backdrop-filter:blur(14px)}
+ #pmar-online-panel h3{margin:0 0 12px;font-size:18px}
+ #pmar-online-panel input{box-sizing:border-box;width:100%;margin:6px 0;padding:11px;border-radius:9px;border:1px solid #475569;background:#111c2e;color:white;font:14px system-ui}
+ #pmar-online-panel button{border:0;border-radius:9px;padding:10px 12px;font:700 13px system-ui;cursor:pointer}
+ #pmar-online-panel button:disabled{opacity:.5;cursor:wait}
+ #pmar-online-panel .primary{background:#2563eb;color:white}
+ #pmar-online-panel .secondary{background:#334155;color:white}
+ #pmar-online-panel .danger{background:#7f1d1d;color:white}
+ #pmar-online-panel .actions{display:flex;gap:8px;margin-top:8px}
+ #pmar-online-panel .actions button{flex:1}
+ #pmar-online-panel .muted{color:#9fb0c8;font-size:12px;line-height:1.6}
+ #pmar-online-panel #pmar-net-status{margin:10px 0;padding:9px;border-radius:9px;background:#172338;color:#bfdbfe;line-height:1.5}
+ #pmar-online-panel #pmar-roster{margin:8px 0 0;padding:0;list-style:none}
+ #pmar-online-panel #pmar-roster li{padding:7px 9px;margin:5px 0;background:#172338;border-radius:8px}
+ #pmar-online-panel [hidden]{display:none!important}
+ `;
+ document.head.appendChild(style);
+ const toggle=document.createElement("button");toggle.id="pmar-online-toggle";toggle.textContent="🌐 اتاق آنلاین";
+ const panelNode=document.createElement("section");panelNode.id="pmar-online-panel";
+ panelNode.innerHTML=`
+ <h3>PMAR World — نسخه ۲</h3>
+ <div id="pmar-setup">
+  <label class="muted" for="pmar-name">نام نمایشی</label>
+  <input id="pmar-name" maxlength="24" placeholder="نام بازیکن" value="بازیکن">
+  <div class="actions"><button class="primary" id="pmar-create">ساخت اتاق</button></div>
+  <label class="muted" for="pmar-code">کد دعوت همین نسخه</label>
+  <input id="pmar-code" maxlength="6" placeholder="کد ۶ رقمی" autocomplete="off">
+  <div class="actions"><button class="secondary" id="pmar-join">ورود به اتاق</button></div>
+ </div>
+ <div id="pmar-room" hidden>
+  <div id="pmar-net-status">در حال اتصال...</div>
+  <div class="muted">کد دعوت را برای دوستت بفرست:</div>
+  <div style="font-size:26px;font-weight:900;letter-spacing:5px;text-align:center;padding:8px" id="pmar-room-code">------</div>
+  <div class="muted">اعضای آنلاین (حداکثر ۲ نفر)</div>
+  <ul id="pmar-roster"></ul>
+  <div class="actions"><button class="danger" id="pmar-leave">خروج از اتاق</button></div>
+ </div>
+ <p class="muted">دوستان در محیط سه‌بعدی و رادار آنلاین نمایش داده می‌شوند. اتاق‌های World 1 و World 2 جدا هستند.</p>
+ <div class="actions"><button class="secondary" id="pmar-close">بستن</button></div>
+ `;
+ document.body.append(toggle,panelNode);
+
  let client=null,user=null,channel=null,roomId=null,roomCode=null,beat=null,sendLoop=null,renderLoop=null;
  let remote=null,remoteState=null,lastSent=0,gameWait=null;
  function status(msg){const el=$("pmar-net-status");if(el)el.textContent=msg;}
