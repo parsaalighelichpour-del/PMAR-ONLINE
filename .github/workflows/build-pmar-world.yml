@@ -1,4 +1,4 @@
-name: Build PMAR 3D World
+name: Build PMAR World Version 2
 
 on:
   push:
@@ -12,11 +12,11 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-pmar-world
+  group: build-pmar-world-v2
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-v2:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -27,26 +27,27 @@ jobs:
         with:
           node-version: 22
 
-      - name: Extract the uploaded game project
+      - name: Extract version 2 project
         run: |
-          mkdir -p source
-          unzip -oq initial-user-greeting.zip -d source
+          mkdir -p source-v2
+          unzip -oq initial-user-greeting.zip -d source-v2
+          test -s source-v2/package.json
 
       - name: Install dependencies
-        working-directory: source
+        working-directory: source-v2
         run: npm ci --no-audit --no-fund
 
-      - name: Build the original game
-        working-directory: source
+      - name: Build version 2
+        working-directory: source-v2
         run: npm run build
 
-      - name: Publish game page
+      - name: Publish version 2 game page
         run: |
-          test -s source/dist/index.html
-          cp source/dist/index.html world.html
+          test -s source-v2/dist/index.html
+          cp source-v2/dist/index.html world2.html
 
-      - name: Commit built game page
+      - name: Commit version 2 game page
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: 'Publish uploaded PMAR 3D world'
-          file_pattern: world.html
+          commit_message: 'Publish PMAR World version 2'
+          file_pattern: world2.html
