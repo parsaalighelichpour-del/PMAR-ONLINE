@@ -156,10 +156,12 @@ renderer.domElement.addEventListener('click',()=>{if(playing&&document.pointerLo
 addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&playing){
 // حرکت افقی ماوس علاوه بر چرخاندن دید، بازیکن را نیز به همان سمت جابه‌جا می‌کند
 const mx=e.movementX;
+const facingBeforeMove=yaw;
+const strafe=mx*.012;
+// حرکت به چپ/راست نسبت به جهت فعلی دوربین؛ موس به چپ = حرکت واقعی به چپ
+const nx=THREE.MathUtils.clamp(player.x+Math.cos(facingBeforeMove)*strafe,-55,55);
+const nz=THREE.MathUtils.clamp(player.z-Math.sin(facingBeforeMove)*strafe,-55,55);
 yaw-=mx*.0022;
-const strafe=-mx*.012;
-const nx=THREE.MathUtils.clamp(player.x+Math.cos(yaw)*strafe,-55,55);
-const nz=THREE.MathUtils.clamp(player.z+Math.sin(yaw)*strafe,-55,55);
 if(!blocked(nx,player.z))player.x=nx;
 if(!blocked(player.x,nz))player.z=nz;
 pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.0018));
