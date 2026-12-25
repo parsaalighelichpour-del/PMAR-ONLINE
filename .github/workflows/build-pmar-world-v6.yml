@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'pmar-open-world-game-development-v6.zip'
+      - 'pmar-open-world-game-design-v6.zip'
       - '.github/workflows/build-pmar-world-v6.yml'
   workflow_dispatch:
 
@@ -30,7 +30,7 @@ jobs:
       - name: Extract version 6 project
         run: |
           mkdir -p source-v6
-          unzip -oq pmar-open-world-game-development-v6.zip -d source-v6
+          unzip -oq pmar-open-world-game-design-v6.zip -d source-v6
       - name: Build or prepare browser game
         shell: bash
         run: |
