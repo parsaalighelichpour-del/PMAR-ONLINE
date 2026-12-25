@@ -5081,100 +5081,155 @@ diffuseColor.rgb *= lv;`)},this.gMat=new us({map:rR(),vertexColors:!0,transparen
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 (()=> {
- const VERSION="world1";
- const URL="https://itlbnqxmfsggimriwlgz.supabase.co";
- const KEY="sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g";
- const style=document.createElement("style");
- style.textContent=`
- #pmar-online-toggle{position:fixed;z-index:10001;top:14px;right:14px;border:1px solid #60a5fa;background:#0b1220eF;color:#eaf3ff;padding:10px 15px;border-radius:12px;font:700 14px system-ui;cursor:pointer;box-shadow:0 8px 30px #0008}
- #pmar-online-panel{position:fixed;z-index:10000;top:60px;right:14px;width:min(340px,calc(100vw - 28px));background:#0b1220f5;color:#eaf3ff;border:1px solid #475569;border-radius:16px;padding:16px;box-shadow:0 18px 50px #000a;font:14px system-ui;display:none;backdrop-filter:blur(14px)}
- #pmar-online-panel h3{margin:0 0 12px;font-size:18px}
- #pmar-online-panel input{box-sizing:border-box;width:100%;margin:6px 0;padding:11px;border-radius:9px;border:1px solid #475569;background:#111c2e;color:white;font:14px system-ui}
- #pmar-online-panel button{border:0;border-radius:9px;padding:10px 12px;font:700 13px system-ui;cursor:pointer}
- #pmar-online-panel .primary{background:#2563eb;color:white}
- #pmar-online-panel .secondary{background:#334155;color:white}
- #pmar-online-panel .danger{background:#7f1d1d;color:white}
- #pmar-online-panel .actions{display:flex;gap:8px;margin-top:8px}
- #pmar-online-panel .actions button{flex:1}
- #pmar-online-panel .muted{color:#9fb0c8;font-size:12px;line-height:1.6}
- #pmar-online-panel #pmar-net-status{margin:10px 0;padding:9px;border-radius:9px;background:#172338;color:#bfdbfe;line-height:1.5}
- #pmar-online-panel #pmar-roster{margin:8px 0 0;padding:0;list-style:none}
- #pmar-online-panel #pmar-roster li{padding:7px 9px;margin:5px 0;background:#172338;border-radius:8px}
- #pmar-online-panel [hidden]{display:none!important}
- `;
- document.head.appendChild(style);
- const toggle=document.createElement("button");toggle.id="pmar-online-toggle";toggle.textContent="🌐 اتاق آنلاین";
- const panel=document.createElement("section");panel.id="pmar-online-panel";
- panel.innerHTML=`
- <h3>PMAR World — نسخه __VERSION_LABEL__</h3>
- <div id="pmar-setup">
-  <label class="muted" for="pmar-name">نام نمایشی</label>
-  <input id="pmar-name" maxlength="24" placeholder="نام بازیکن" value="بازیکن">
-  <div class="actions"><button class="primary" id="pmar-create">ساخت اتاق</button></div>
-  <label class="muted" for="pmar-code">کد دعوت همین نسخه</label>
-  <input id="pmar-code" maxlength="6" placeholder="کد ۶ رقمی" autocomplete="off">
-  <div class="actions"><button class="secondary" id="pmar-join">ورود به اتاق</button></div>
- </div>
- <div id="pmar-room" hidden>
-  <div id="pmar-net-status">در حال اتصال...</div>
-  <div class="muted">کد دعوت را برای دوستت بفرست:</div>
-  <div style="font-size:26px;font-weight:900;letter-spacing:5px;text-align:center;padding:8px" id="pmar-room-code">------</div>
-  <div class="muted">اعضای آنلاین (حداکثر ۲ نفر)</div>
-  <ul id="pmar-roster"></ul>
-  <div class="actions"><button class="danger" id="pmar-leave">خروج از اتاق</button></div>
- </div>
- <p class="muted">اتاق‌های World 1 و World 2 مستقل‌اند. این بخش فعلاً لابی و فهرست اعضای آنلاین را هماهنگ می‌کند؛ موقعیت داخل نقشه و رویدادهای بازی همگام نمی‌شوند.</p>
- <div class="actions"><button class="secondary" id="pmar-close">بستن</button></div>
- `.replace("__VERSION_LABEL__",VERSION==="world1"?"۱":"۲");
- document.body.append(toggle,panel);
+ const VERSION="world1", URL="https://itlbnqxmfsggimriwlgz.supabase.co", KEY="sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg2V0g";
  const $=id=>document.getElementById(id);
- let client=null,user=null,channel=null,roomId=null,roomCode=null,beat=null;
- const status=(msg)=>$("pmar-net-status").textContent=msg;
- function renderRoster(){
-  if(!channel||!user)return;
-  const state=channel.presenceState(), people=[];
-  for(const entries of Object.values(state))for(const p of entries||[])if(p&&p.id&&!people.some(x=>x.id===p.id))people.push(p);
-  $("pmar-roster").replaceChildren();
-  people.forEach(p=>{const li=document.createElement("li");li.textContent=(p.id===user.id?"● ":"○ ")+(p.display_name||"بازیکن");$("pmar-roster").appendChild(li);});
-  status("متصل · "+people.length+" از ۲ نفر آنلاین");
+ let client=null,user=null,channel=null,roomId=null,roomCode=null,beat=null,sendLoop=null,renderLoop=null;
+ let remote=null,remoteState=null,lastSent=0,gameWait=null;
+ function status(msg){const el=$("pmar-net-status");if(el)el.textContent=msg;}
+ function game(){return window.pmar||null;}
+ function localActor(g){
+  if(!g)return null;
+  if(VERSION==="world1"){
+   const p=g.me;if(!p)return null;
+   const v=p.inVehicle;
+   return v&&Number.isFinite(v.x)&&Number.isFinite(v.z)?{x:v.x,y:v.y||0,z:v.z,yaw:v.yaw||p.yaw,inVehicle:true}: {x:p.x,y:p.y||0,z:p.z,yaw:p.yaw||0,inVehicle:false};
+  }
+  const p=g.player;if(!p)return null;
+  const a=p.vehicle||p, pos=a.pos||p.pos;
+  if(!pos)return null;
+  return {x:pos.x,y:pos.y||0,z:pos.z,yaw:a.yaw??p.yaw??0,inVehicle:!!p.vehicle};
+ }
+ function ensureRemote(g){
+  if(remote||!g)return;
+  try{
+   if(VERSION==="world1"){
+    if(!g.me||!g.scene)return;
+    remote=new g.me.constructor(g.me.h.look,"player");
+    remote.name="دوست";
+    remote.h.root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    g.scene.add(remote.h.root);
+   }else{
+    if(!g.player||!g.scene)return;
+    remote=new g.player.constructor("player",g.player.model.look);
+    remote.name="دوست";
+    g.scene.add(remote.model.root);
+   }
+   remote.__pmarRemote=true;
+  }catch(e){console.warn("PMAR remote avatar init failed",e);remote=null;}
+ }
+ function updateRemote(g){
+  if(!remote||!remoteState||!g)return;
+  const a=remoteState;
+  if(VERSION==="world1"){
+   remote.x+=(a.x-remote.x)*.48;remote.y+=(a.y-remote.y)*.48;remote.z+=(a.z-remote.z)*.48;
+   remote.yaw=a.yaw;remote.sync();
+   remote.h.root.visible=true;
+  }else{
+   remote.pos.x+=(a.x-remote.pos.x)*.48;remote.pos.y+=(a.y-remote.pos.y)*.48;remote.pos.z+=(a.z-remote.pos.z)*.48;
+   remote.yaw=a.yaw;
+   remote.model.root.position.copy(remote.pos);remote.model.root.rotation.y=remote.yaw;remote.model.root.visible=true;
+  }
+ }
+ function updateNameplate(g){
+  const el=$("pmar-world-name");if(!el||!remote||!remoteState||!g)return;
+  const camera=VERSION==="world1"?g.camera:g.cam?.camera;
+  if(!camera||!camera.position?.clone)return;
+  try{
+   const p=camera.position.clone();
+   p.set(remoteState.x,remoteState.y+2.25,remoteState.z);p.project(camera);
+   const visible=p.z>-1&&p.z<1&&Math.abs(p.x)<1.15&&Math.abs(p.y)<1.15;
+   el.style.display=visible?"block":"none";
+   if(visible){el.style.left=((p.x*.5+.5)*innerWidth)+"px";el.style.top=((-p.y*.5+.5)*innerHeight)+"px";}
+  }catch{}
+ }
+ function radar(){
+  const c=$("pmar-radar");if(!c)return;
+  const x=c.getContext("2d"),w=c.width,h=c.height,cx=w/2,cy=h/2;
+  x.clearRect(0,0,w,h);x.fillStyle="#07111f";x.fillRect(0,0,w,h);
+  x.strokeStyle="#334155";x.lineWidth=1;
+  for(const r of [28,56,84]){x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.stroke();}
+  x.beginPath();x.moveTo(cx,8);x.lineTo(cx,h-8);x.moveTo(8,cy);x.lineTo(w-8,cy);x.stroke();
+  x.fillStyle="#34d399";x.beginPath();x.arc(cx,cy,6,0,Math.PI*2);x.fill();
+  const g=game(),me=localActor(g);
+  if(remoteState&&me){
+   const dx=remoteState.x-me.x,dz=remoteState.z-me.z,scale=.65;
+   const px=Math.max(10,Math.min(w-10,cx+dx*scale)),py=Math.max(10,Math.min(h-10,cy+dz*scale));
+   x.strokeStyle="#60a5fa";x.beginPath();x.moveTo(cx,cy);x.lineTo(px,py);x.stroke();
+   x.fillStyle="#60a5fa";x.beginPath();x.arc(px,py,6,0,Math.PI*2);x.fill();
+  }
  }
  async function ensureClient(){
-  if(!window.supabase)throw new Error("سرویس آنلاین بارگذاری نشد؛ صفحه را تازه‌سازی کن.");
+  if(!window.supabase)throw new Error("سرویس آنلاین بارگذاری نشده؛ صفحه را تازه‌سازی کن.");
   if(!client)client=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   const {data:{session}}=await client.auth.getSession();
   if(session)user=session.user;
-  else {const {data,error}=await client.auth.signInAnonymously();if(error)throw error;user=data.user;}
+  else{const {data,error}=await client.auth.signInAnonymously();if(error)throw error;user=data.user;}
+ }
+ async function sendState(){
+  if(!channel||!user||!roomId)return;
+  const g=game(),a=localActor(g);
+  if(!a||g.mode!=="play"&&g.state!=="play")return;
+  const now=Date.now();if(now-lastSent<80)return;lastSent=now;
+  const payload={id:user.id,display_name:$("pmar-name")?.value.trim()||"بازیکن",game_version:VERSION,x:a.x,y:a.y,z:a.z,yaw:a.yaw,inVehicle:a.inVehicle,updated_at:now};
+  const result=await channel.send({type:"broadcast",event:"player_state",payload});
+  if(result!=="ok")console.warn("PMAR state broadcast:",result);
+ }
+ function onRemote(payload){
+  if(!payload||payload.id===user?.id||payload.game_version!==VERSION)return;
+  const vals=[payload.x,payload.y,payload.z,payload.yaw].map(Number);
+  if(!vals.every(Number.isFinite))return;
+  remoteState={...payload,x:vals[0],y:vals[1],z:vals[2],yaw:vals[3]};
+  const el=$("pmar-net-status");if(el)status("آنلاین · دوستت در نقشه دریافت شد");
  }
  async function connectRoom(data){
   roomId=data.room_id;roomCode=data.code;
   $("pmar-setup").hidden=true;$("pmar-room").hidden=false;
   $("pmar-room-code").textContent=roomCode;
-  status("در حال اتصال به لابی...");
-  channel=client.channel("pmar-room:"+roomId,{config:{private:true,presence:{key:user.id}}});
+  status("در حال اتصال به اتاق...");
+  channel=client.channel("pmar-room:"+roomId,{config:{private:true,presence:{key:user.id},broadcast:{ack:true}}});
   channel.on("presence",{event:"sync"},renderRoster);
   channel.on("presence",{event:"join"},renderRoster);
   channel.on("presence",{event:"leave"},renderRoster);
+  channel.on("broadcast",{event:"player_state"},({payload})=>onRemote(payload));
+  channel.on("broadcast",{event:"state_request"},async({payload})=>{if(payload?.id!==user.id)await sendState();});
   await new Promise((resolve,reject)=>{
    const timeout=setTimeout(()=>reject(new Error("اتصال اتاق بیش از حد طول کشید.")),15000);
    channel.subscribe(async state=>{
     if(state==="SUBSCRIBED"){
      clearTimeout(timeout);
-     try{const result=await channel.track({id:user.id,display_name:$("pmar-name").value.trim()||"بازیکن",game_version:VERSION});if(result!=="ok")throw new Error("ثبت حضور ناموفق بود.");renderRoster();resolve();}
-     catch(e){reject(e);}
-    } else if(state==="CHANNEL_ERROR"||state==="TIMED_OUT"||state==="CLOSED"){clearTimeout(timeout);reject(new Error("اتصال زنده برقرار نشد: "+state));}
+     try{
+      const result=await channel.track({id:user.id,display_name:$("pmar-name").value.trim()||"بازیکن",game_version:VERSION});
+      if(result!=="ok")throw new Error("ثبت حضور ناموفق بود.");
+      renderRoster();
+      await channel.send({type:"broadcast",event:"state_request",payload:{id:user.id}});
+      resolve();
+     }catch(e){reject(e);}
+    }else if(state==="CHANNEL_ERROR"||state==="TIMED_OUT"||state==="CLOSED"){clearTimeout(timeout);reject(new Error("اتصال زنده برقرار نشد: "+state));}
    });
   });
   if(beat)clearInterval(beat);
-  beat=setInterval(()=>{if(roomId)client.rpc("pmar_world_heartbeat",{p_room_id:roomId});},30000);
+  beat=setInterval(()=>{if(roomId)client.rpc("pmar_world_heartbeat",{p_room_id:roomId});},25000);
+  if(sendLoop)clearInterval(sendLoop);sendLoop=setInterval(()=>sendState().catch(console.warn),100);
+  if(renderLoop)clearInterval(renderLoop);renderLoop=setInterval(()=>{
+   const g=game();if(g){ensureRemote(g);updateRemote(g);updateNameplate(g);}radar();
+  },50);
+  status("اتاق وصل است؛ وارد بازی شو تا دوستت در دنیای سه‌بعدی دیده شود.");
+ }
+ function renderRoster(){
+  if(!channel||!user)return;
+  const state=channel.presenceState(),people=[];
+  for(const entries of Object.values(state))for(const p of entries||[])if(p?.id&&!people.some(x=>x.id===p.id))people.push(p);
+  $("pmar-roster").replaceChildren();
+  people.forEach(p=>{const li=document.createElement("li");li.textContent=(p.id===user.id?"● ":"○ ")+(p.display_name||"بازیکن");$("pmar-roster").appendChild(li);});
+  status("اتصال زنده · "+people.length+" از ۲ نفر");
  }
  async function runRoom(action){
   const btn=$(action);btn.disabled=true;
   try{
-   await ensureClient();
-   const name=$("pmar-name").value.trim()||"بازیکن";
-   let result;
-   if(action==="pmar-create")result=await client.rpc("pmar_world_create_room",{p_game_version:VERSION,p_display_name:name});
-   else result=await client.rpc("pmar_world_join_room",{p_game_version:VERSION,p_code:$("pmar-code").value.trim().toUpperCase(),p_display_name:name});
+   await ensureClient();const name=$("pmar-name").value.trim()||"بازیکن";
+   const result=action==="pmar-create"
+    ?await client.rpc("pmar_world_create_room",{p_game_version:VERSION,p_display_name:name})
+    :await client.rpc("pmar_world_join_room",{p_game_version:VERSION,p_code:$("pmar-code").value.trim().toUpperCase(),p_display_name:name});
    if(result.error)throw result.error;
    await connectRoom(result.data);
   }catch(e){alert("خطا: "+(e.message||e));}
@@ -5182,17 +5237,34 @@ diffuseColor.rgb *= lv;`)},this.gMat=new us({map:rR(),vertexColors:!0,transparen
  }
  async function leaveRoom(){
   try{
-   if(channel){try{await channel.untrack();}catch{};await client.removeChannel(channel);channel=null;}
+   if(sendLoop){clearInterval(sendLoop);sendLoop=null;}
+   if(renderLoop){clearInterval(renderLoop);renderLoop=null;}
    if(beat){clearInterval(beat);beat=null;}
+   if(channel){try{await channel.untrack();}catch{};await client.removeChannel(channel);channel=null;}
    if(roomId)await client.rpc("pmar_world_leave_room",{p_room_id:roomId});
   }catch(e){console.warn("PMAR leave room:",e);}
-  roomId=null;roomCode=null;$("pmar-room").hidden=true;$("pmar-setup").hidden=false;
+  const g=game();
+  try{if(remote){if(VERSION==="world1"){g?.scene?.remove(remote.h.root);remote.dispose();}else{g?.scene?.remove(remote.model.root);remote.model.dispose();}}}catch{}
+  remote=null;remoteState=null;roomId=null;roomCode=null;
+  $("pmar-room").hidden=true;$("pmar-setup").hidden=false;
+  const plate=$("pmar-world-name");if(plate)plate.style.display="none";
  }
- toggle.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";});
- $("pmar-close").addEventListener("click",()=>panel.style.display="none");
- $("pmar-create").addEventListener("click",()=>runRoom("pmar-create"));
- $("pmar-join").addEventListener("click",()=>runRoom("pmar-join"));
- $("pmar-leave").addEventListener("click",leaveRoom);
+ toggleEvents();
+ function toggleEvents(){
+  const toggle=$("pmar-online-toggle"),panel=$("pmar-online-panel");
+  toggle.addEventListener("click",()=>{panel.style.display=panel.style.display==="block"?"none":"block";});
+  $("pmar-close").addEventListener("click",()=>panel.style.display="none");
+  $("pmar-create").addEventListener("click",()=>runRoom("pmar-create"));
+  $("pmar-join").addEventListener("click",()=>runRoom("pmar-join"));
+  $("pmar-leave").addEventListener("click",leaveRoom);
+ }
+ const panel=$("pmar-online-panel");
+ const radarWrap=document.createElement("div");radarWrap.style.cssText="display:flex;justify-content:center;margin:10px 0";
+ radarWrap.innerHTML='<canvas id="pmar-radar" width="220" height="220" style="width:180px;height:180px;border:1px solid #475569;border-radius:50%;background:#07111f"></canvas>';
+ panel.insertBefore(radarWrap,$("pmar-leave").parentElement);
+ const plate=document.createElement("div");plate.id="pmar-world-name";plate.textContent="دوست";plate.style.cssText="display:none;position:fixed;z-index:9998;transform:translate(-50%,-100%);padding:4px 9px;border-radius:8px;background:#1d4ed8;color:white;font:700 12px system-ui;pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px #0008";
+ document.body.appendChild(plate);
+ gameWait=setInterval(()=>{const g=game();if(g){ensureRemote(g);}},1000);
  window.addEventListener("pagehide",()=>{try{if(roomId&&client)client.rpc("pmar_world_leave_room",{p_room_id:roomId});}catch{}});
 })();
 </script>
