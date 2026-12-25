@@ -5129,8 +5129,15 @@ diffuseColor.rgb *= lv;`)},this.gMat=new us({map:rR(),vertexColors:!0,transparen
  document.body.append(toggle,panelNode);
 
  let client=null,user=null,channel=null,roomId=null,roomCode=null,beat=null,sendLoop=null,renderLoop=null;
- let remote=null,remoteState=null,lastSent=0,gameWait=null;
+ let remote=null,remoteState=null,lastSent=0,gameWait=null,localTravel=0,remoteTravel=0,lastPosition=null;
  function status(msg){const el=$("pmar-net-status");if(el)el.textContent=msg;}
+ function updateMission(){
+  const total=Math.min(450,localTravel+remoteTravel),stage=Math.min(3,Math.floor(total/150));
+  const bar=$("pmar-mission-fill"),label=$("pmar-mission-label"),detail=$("pmar-mission-detail");
+  if(bar)bar.style.width=(total/450*100)+"%";
+  if(label)label.textContent=total>=450?"ماموریت کامل شد!":("چک‌پوینت "+(stage+1)+" از 3");
+  if(detail)detail.textContent=Math.floor(total)+" / 450 واحد مسیر · تو: "+Math.floor(localTravel)+" · دوستت: "+Math.floor(remoteTravel);
+ }
  function game(){return window.pmar||null;}
  function localActor(g){
   if(!g)return null;
@@ -5176,7 +5183,7 @@ diffuseColor.rgb *= lv;`)},this.gMat=new us({map:rR(),vertexColors:!0,transparen
   }
  }
  function updateNameplate(g){
-  const el=$("pmar-world-name");if(!el||!remote||!remoteState||!g)return;
+  const el=$("pmar-world-name");if(!el||!remote||!remoteState||!g)return;el.textContent=remoteState.inVehicle?"دوست · 🚗 داخل وسیله":"دوست · پیاده";
   const camera=VERSION==="world1"?g.camera:g.cam?.camera;
   if(!camera||!camera.position?.clone)return;
   try{
@@ -5215,15 +5222,15 @@ diffuseColor.rgb *= lv;`)},this.gMat=new us({map:rR(),vertexColors:!0,transparen
   const g=game(),a=localActor(g);
   if(!a||g.mode!=="play"&&g.state!=="play")return;
   const now=Date.now();if(now-lastSent<80)return;lastSent=now;
-  const payload={id:user.id,display_name:$("pmar-name")?.value.trim()||"بازیکن",game_version:VERSION,x:a.x,y:a.y,z:a.z,yaw:a.yaw,inVehicle:a.inVehicle,updated_at:now};
-  const result=await channel.send({type:"broadcast",event:"player_state",payload});
+  const payload={id:user.id,display_name:$("pmar-name")?.value.trim()||"بازیکن",game_version:VERSION,x:a.x,y:a.y,z:a.z,yaw:a.yaw,inVehicle:a.inVehicle,travel:localTravel,updated_at:now};
+  if(lastPosition){const dx=a.x-lastPosition.x,dy=a.y-lastPosition.y,dz=a.z-lastPosition.z,dist=Math.hypot(dx,dy,dz);if(Number.isFinite(dist)&&dist>.08)localTravel+=Math.min(dist,8);}lastPosition={x:a.x,y:a.y,z:a.z};\n  const result=await channel.send({type:"broadcast",event:"player_state",payload:{...payload,travel:localTravel}});updateMission();
   if(result!=="ok")console.warn("PMAR state broadcast:",result);
  }
  function onRemote(payload){
   if(!payload||payload.id===user?.id||payload.game_version!==VERSION)return;
   const vals=[payload.x,payload.y,payload.z,payload.yaw].map(Number);
   if(!vals.every(Number.isFinite))return;
-  remoteState={...payload,x:vals[0],y:vals[1],z:vals[2],yaw:vals[3]};
+  remoteState={...payload,x:vals[0],y:vals[1],z:vals[2],yaw:vals[3]};remoteTravel=Math.max(0,Math.min(100000,Number(payload.travel)||0));updateMission();
   const el=$("pmar-net-status");if(el)status("آنلاین · دوستت در نقشه دریافت شد");
  }
  async function connectRoom(data){
@@ -5290,7 +5297,7 @@ diffuseColor.rgb *= lv;`)},this.gMat=new us({map:rR(),vertexColors:!0,transparen
   }catch(e){console.warn("PMAR leave room:",e);}
   const g=game();
   try{if(remote){if(VERSION==="world1"){g?.scene?.remove(remote.h.root);remote.dispose();}else{g?.scene?.remove(remote.model.root);remote.model.dispose();}}}catch{}
-  remote=null;remoteState=null;roomId=null;roomCode=null;
+  remote=null;remoteState=null;roomId=null;roomCode=null;localTravel=0;remoteTravel=0;lastPosition=null;updateMission();
   $("pmar-room").hidden=true;$("pmar-setup").hidden=false;
   const plate=$("pmar-world-name");if(plate)plate.style.display="none";
  }
@@ -5307,6 +5314,9 @@ diffuseColor.rgb *= lv;`)},this.gMat=new us({map:rR(),vertexColors:!0,transparen
  const radarWrap=document.createElement("div");radarWrap.style.cssText="display:flex;justify-content:center;margin:10px 0";
  radarWrap.innerHTML='<canvas id="pmar-radar" width="220" height="220" style="width:180px;height:180px;border:1px solid #475569;border-radius:50%;background:#07111f"></canvas>';
  panel.insertBefore(radarWrap,$("pmar-leave").parentElement);
+ const mission=document.createElement("div");mission.id="pmar-mission";mission.style.cssText="margin:12px 0;padding:12px;border:1px solid #334155;border-radius:12px;background:#111c2e;color:#eaf3ff;font:13px system-ui";
+ mission.innerHTML='<b>🧭 مأموریت اکتشاف گروهی</b><div id="pmar-mission-label" style="margin:8px 0 5px;color:#93c5fd">چک‌پوینت 1 از 3</div><div style="height:9px;border-radius:20px;background:#334155;overflow:hidden"><div id="pmar-mission-fill" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width .2s"></div></div><div id="pmar-mission-detail" style="margin-top:7px;color:#9fb0c8;font-size:11px">0 / 450 واحد مسیر</div><div style="margin-top:6px;color:#9fb0c8;font-size:11px">با هم حرکت کنید؛ مسیر هر دو نفر در پیشرفت مأموریت حساب می‌شود.</div>';
+ panel.insertBefore(mission,$("pmar-leave").parentElement);
  const plate=document.createElement("div");plate.id="pmar-world-name";plate.textContent="دوست";plate.style.cssText="display:none;position:fixed;z-index:9998;transform:translate(-50%,-100%);padding:4px 9px;border-radius:8px;background:#1d4ed8;color:white;font:700 12px system-ui;pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px #0008";
  document.body.appendChild(plate);
  gameWait=setInterval(()=>{const g=game();if(g){ensureRemote(g);}},1000);
