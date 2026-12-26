@@ -25,4 +25,149 @@ h2{font-size:22px;margin:42px 0 18px}.grid{display:grid;grid-template-columns:re
 
 </section>
 <div class="note">بخش آرنا از پروژه Supabase موجود استفاده می‌کند و داده‌های آن در جدول‌های جداگانه با پیشوند pmar_ نگهداری می‌شوند؛ اطلاعات ربات پیش‌بینی و فروشگاه تغییر داده نشده‌اند. برای بازی آنلاین، ورود ناشناس در تنظیمات Supabase باید فعال باشد.</div>
-<div class="foot">PMAR · Independent Game Hub</div></main></body></html>
+<div class="foot">PMAR · Independent Game Hub</div></main>
+<style>
+#pmar-account-btn{border:1px solid #65d8e6;background:#0e2634;color:#b9f5ff;border-radius:12px;padding:12px 18px;font: bold 13px Tahoma;cursor:pointer}
+#pmar-layer{position:fixed;inset:0;z-index:9999;background:#020812dd;backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#pmar-panel{width:min(560px,100%);max-height:92vh;overflow:auto;background:#101e30;border:1px solid #5dd8e655;border-radius:22px;padding:22px;color:#effaff;box-shadow:0 24px 80px #000b}
+#pmar-panel h2{margin:0 0 16px;font-size:22px}#pmar-panel input,#pmar-panel button{font:14px Tahoma}
+#pmar-panel input{width:100%;padding:12px;border-radius:10px;border:1px solid #ffffff30;background:#071321;color:white;margin:6px 0 12px}
+#pmar-panel button{border:0;border-radius:10px;padding:11px 15px;background:#72e0e9;color:#061722;font-weight:bold;cursor:pointer;margin:4px}
+#pmar-panel .secondary{background:#263b50;color:#e8f7ff}#pmar-panel .danger{background:#733c4b;color:white}
+#pmar-msg{color:#a7e8d1;min-height:24px;line-height:1.8;font-size:13px}#pmar-panel .pmar-row{border:1px solid #ffffff20;border-radius:13px;padding:12px;margin:9px 0;line-height:1.9}
+#pmar-panel small{color:#a9bfd2}#pmar-panel .pmar-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pmar-price{display:inline-block;margin:8px 0;padding:7px 10px;border-radius:9px;background:#0c3540;color:#a8f3ed;font-size:12px}
+</style>
+<button id="pmar-account-btn" type="button">👤 حساب PMAR / ورود</button>
+<div id="pmar-layer"><section id="pmar-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2>حساب کاربری PMAR</h2><button class="secondary" id="pmar-close">بستن ✕</button></div>
+  <div id="pmar-auth">
+    <div class="pmar-tabs"><button id="pmar-login-tab">ورود</button><button class="secondary" id="pmar-signup-tab">ساخت حساب</button></div>
+    <div id="pmar-signup-fields" style="display:none"><label>نام کاربری</label><input id="pmar-username" maxlength="32" placeholder="نام کاربری (حداقل ۳ حرف)"></div>
+    <label>ایمیل</label><input id="pmar-email" type="email" autocomplete="email" placeholder="ایمیل">
+    <label>رمز عبور</label><input id="pmar-password" type="password" autocomplete="current-password" placeholder="حداقل ۸ کاراکتر">
+    <button id="pmar-auth-submit">ورود</button>
+  </div>
+  <div id="pmar-user-area" style="display:none">
+    <p id="pmar-welcome"></p><div class="pmar-tabs"><button id="pmar-my-games">بازی‌های من</button><button class="secondary" id="pmar-my-orders">سفارش‌ها</button><button class="secondary" id="pmar-logout">خروج</button></div>
+    <div id="pmar-user-content"></div>
+  </div>
+  <div id="pmar-msg" role="status"></div>
+</section></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=> {
+ const URL='https://itlbnqxmfsggimriwlgz.supabase.co';
+ const KEY='sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg';
+ const sb=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ const $=id=>document.getElementById(id), layer=$('pmar-layer'), msg=$('pmar-msg');
+ let user=null, games=[], isAdmin=false, signup=false, payment={card_number:'',card_owner:''};
+ const say=t=>msg.textContent=t||'';
+ const open=()=>{layer.style.display='flex';say('');};
+ const close=()=>layer.style.display='none';
+ $('pmar-account-btn').onclick=open;$('pmar-close').onclick=close;
+ layer.addEventListener('click',e=>{if(e.target===layer)close();});
+ $('pmar-login-tab').onclick=()=>{signup=false;$('pmar-signup-fields').style.display='none';$('pmar-auth-submit').textContent='ورود';};
+ $('pmar-signup-tab').onclick=()=>{signup=true;$('pmar-signup-fields').style.display='block';$('pmar-auth-submit').textContent='ساخت حساب';};
+ $('pmar-auth-submit').onclick=async()=>{
+  say('در حال بررسی...');
+  const email=$('pmar-email').value.trim(),password=$('pmar-password').value;
+  try{
+   if(signup){
+    const username=$('pmar-username').value.trim();
+    if(username.length<3)throw Error('نام کاربری باید حداقل ۳ حرف باشد.');
+    if(password.length<8)throw Error('رمز عبور باید حداقل ۸ کاراکتر باشد.');
+    const {data,error}=await sb.auth.signUp({email,password});
+    if(error)throw error;
+    if(data.user){const {error:pe}=await sb.from('pmar_profiles').insert({user_id:data.user.id,username});if(pe)throw pe;}
+    if(!data.session){say('حساب ساخته شد؛ ایمیلت را برای تأیید بررسی کن، سپس وارد شو.');return;}
+   }else{
+    const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
+   }
+   await refresh();say('ورود موفق بود!'); 
+  }catch(e){say(e.message||'خطا در ورود یا ثبت‌نام');}
+ };
+ $('pmar-logout').onclick=async()=>{await sb.auth.signOut();user=null;await refresh();say('از حساب خارج شدی.');};
+ $('pmar-my-games').onclick=showMyGames;$('pmar-my-orders').onclick=showMyOrders;
+ async function refresh(){
+  const {data:{session}}=await sb.auth.getSession();user=session?.user||null;
+  $('pmar-auth').style.display=user?'none':'block';$('pmar-user-area').style.display=user?'block':'none';
+  if(user){
+   const {data:p}=await sb.from('pmar_profiles').select('username').eq('user_id',user.id).maybeSingle();
+   $('pmar-welcome').textContent='سلام '+(p?.username||user.email)+' 👋';
+   const {data:a}=await sb.from('pmar_admins').select('user_id').eq('user_id',user.id).maybeSingle();isAdmin=!!a;
+  }else isAdmin=false;
+  await loadGames();
+ }
+ async function loadGames(){
+  const {data,error}=await sb.from('pmar_games').select('*').eq('is_active',true).order('sort_order');
+  if(!error)games=data||[];
+  document.querySelectorAll('.game .go').forEach(a=>{
+   const href=a.getAttribute('href'),g=games.find(x=>x.launch_path===href);
+   if(!g)return;
+   let badge=a.parentElement.querySelector('.pmar-price');
+   if(!badge){badge=document.createElement('span');badge.className='pmar-price';a.parentElement.insertBefore(badge,a);}
+   badge.textContent=g.is_free?'رایگان':g.price_toman>0?g.price_toman.toLocaleString('fa-IR')+' تومان':'قیمت به‌زودی';
+   a.textContent=g.is_free?'شروع بازی':'خرید / ورود';
+   a.onclick=async e=>{e.preventDefault();await launchOrBuy(g);};
+  });
+  const pay=await sb.from('pmar_payment_settings').select('card_number,card_owner').eq('id',true).maybeSingle();
+  if(pay.data)payment=pay.data;
+ }
+ async function launchOrBuy(g){
+  open();if(!user){say('برای بازی کردن ابتدا حساب PMAR بساز یا وارد شو.');return;}
+  if(g.is_free){location.href=g.launch_path;return;}
+  const {data:owned}=await sb.from('pmar_purchases').select('id').eq('user_id',user.id).eq('game_slug',g.slug).maybeSingle();
+  if(owned){location.href=g.launch_path;return;}
+  if(!g.price_toman){say('قیمت این بازی هنوز توسط مدیر تعیین نشده است.');return;}
+  const {data:orders}=await sb.from('pmar_orders').select('status').eq('user_id',user.id).eq('game_slug',g.slug).order('created_at',{ascending:false}).limit(1);
+  if(orders?.[0]?.status==='submitted'){say('سفارش این بازی در انتظار بررسی مدیر است.');return;}
+  const box=document.createElement('div');box.className='pmar-row';
+  const h=document.createElement('h3');h.textContent='خرید '+g.title;box.append(h);
+  const p=document.createElement('p');p.textContent='مبلغ: '+g.price_toman.toLocaleString('fa-IR')+' تومان';box.append(p);
+  const card=document.createElement('p');card.textContent='شماره کارت: '+(payment.card_number||'هنوز ثبت نشده')+' | به نام: '+(payment.card_owner||'');box.append(card);
+  const ref=document.createElement('input');ref.placeholder='شماره پیگیری / مرجع تراکنش';ref.maxLength=120;box.append(ref);
+  const submit=document.createElement('button');submit.textContent='ثبت پرداخت برای بررسی';submit.onclick=async()=>{
+   if(ref.value.trim().length<4){say('شماره پیگیری را وارد کن.');return;}
+   const {error}=await sb.from('pmar_orders').insert({user_id:user.id,game_slug:g.slug,amount_toman:g.price_toman,transfer_reference:ref.value.trim(),status:'submitted'});
+   if(error)say(error.message);else{say('سفارش ثبت شد؛ بعد از تأیید مدیر بازی فعال می‌شود.');box.remove();}
+  };box.append(submit);$('pmar-user-content').replaceChildren(box);$('pmar-auth').style.display='none';$('pmar-user-area').style.display='block';
+ }
+ async function showMyGames(){
+  const {data,error}=await sb.from('pmar_purchases').select('game_slug,activated_at').eq('user_id',user.id);
+  if(error){say(error.message);return;}
+  const area=$('pmar-user-content');area.replaceChildren();
+  const free=games.filter(g=>g.is_free);
+  [...(data||[]).map(x=>games.find(g=>g.slug===x.game_slug)).filter(Boolean),...free].forEach(g=>{
+   const row=document.createElement('div');row.className='pmar-row';const t=document.createElement('b');t.textContent=g.title;row.append(t);
+   const b=document.createElement('button');b.textContent='اجرای بازی';b.onclick=()=>location.href=g.launch_path;row.append(b);area.append(row);
+  });
+  if(!area.children.length)area.textContent='هنوز بازی خریداری‌شده‌ای نداری.';
+ }
+ async function showMyOrders(){
+  const {data,error}=await sb.from('pmar_orders').select('id,game_slug,amount_toman,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false});
+  const area=$('pmar-user-content');area.replaceChildren();if(error){say(error.message);return;}
+  (data||[]).forEach(o=>{const row=document.createElement('div');row.className='pmar-row';const g=games.find(x=>x.slug===o.game_slug);row.textContent=(g?.title||o.game_slug)+' · '+o.amount_toman.toLocaleString('fa-IR')+' تومان · '+({submitted:'در انتظار بررسی',approved:'تأیید شد',rejected:'رد شد'}[o.status]||o.status);area.append(row);});
+  if(!area.children.length)area.textContent='سفارشی ثبت نشده است.';
+  if(isAdmin)showAdmin();
+ }
+ async function showAdmin(){
+  const area=$('pmar-user-content'),title=document.createElement('h3');title.textContent='مدیریت PMAR';area.append(title);
+  const {data:orders}=await sb.from('pmar_orders').select('*').eq('status','submitted').order('created_at');
+  (orders||[]).forEach(o=>{const row=document.createElement('div');row.className='pmar-row';row.textContent='سفارش '+o.id+' · '+o.game_slug+' · '+o.amount_toman.toLocaleString('fa-IR')+' تومان · مرجع '+o.transfer_reference;
+   const ok=document.createElement('button');ok.textContent='تأیید و فعال‌سازی';ok.onclick=async()=>{const {error:e}=await sb.from('pmar_purchases').upsert({user_id:o.user_id,game_slug:o.game_slug,order_id:o.id},{onConflict:'user_id,game_slug'});if(e){say(e.message);return;}const {error:u}=await sb.from('pmar_orders').update({status:'approved',reviewed_at:new Date().toISOString()}).eq('id',o.id);say(u?u.message:'بازی فعال شد.');showMyOrders();};
+   const no=document.createElement('button');no.className='danger';no.textContent='رد پرداخت';no.onclick=async()=>{const {error}=await sb.from('pmar_orders').update({status:'rejected',reviewed_at:new Date().toISOString()}).eq('id',o.id);say(error?.message||'پرداخت رد شد.');showMyOrders();};row.append(ok,no);area.append(row);
+  });
+  const payTitle=document.createElement('h4');payTitle.textContent='تنظیم کارت‌به‌کارت';area.append(payTitle);
+  const cn=document.createElement('input');cn.placeholder='شماره کارت ۱۶ رقمی';cn.value=payment.card_number||'';area.append(cn);
+  const owner=document.createElement('input');owner.placeholder='نام صاحب کارت';owner.value=payment.card_owner||'';area.append(owner);
+  const save=document.createElement('button');save.textContent='ذخیره کارت';save.onclick=async()=>{const {error}=await sb.from('pmar_payment_settings').update({card_number:cn.value.trim(),card_owner:owner.value.trim(),updated_at:new Date().toISOString()}).eq('id',true);say(error?.message||'اطلاعات کارت ذخیره شد.');};area.append(save);
+  const priceTitle=document.createElement('h4');priceTitle.textContent='قیمت بازی‌ها (تومان)';area.append(priceTitle);
+  games.filter(g=>!g.is_free).forEach(g=>{const row=document.createElement('div');row.className='pmar-row';row.textContent=g.title;const inp=document.createElement('input');inp.type='number';inp.min='1';inp.value=g.price_toman||'';row.append(inp);const save=document.createElement('button');save.textContent='ثبت قیمت';save.onclick=async()=>{const n=Number(inp.value);if(!Number.isSafeInteger(n)||n<1){say('قیمت معتبر وارد کن.');return;}const {error}=await sb.from('pmar_games').update({price_toman:n}).eq('slug',g.slug);say(error?.message||'قیمت ذخیره شد.');await loadGames();};row.append(save);area.append(row);});
+ }
+ sb.auth.onAuthStateChange(()=>setTimeout(refresh,0));
+ refresh().catch(e=>say(e.message));
+})();
+</script>
+
+</body></html>
