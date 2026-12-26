@@ -77,10 +77,10 @@ h2{font-size:22px;margin:42px 0 18px}.grid{display:grid;grid-template-columns:re
     const username=$('pmar-username').value.trim();
     if(username.length<3)throw Error('نام کاربری باید حداقل ۳ حرف باشد.');
     if(password.length<8)throw Error('رمز عبور باید حداقل ۸ کاراکتر باشد.');
-    const {data,error}=await sb.auth.signUp({email,password});
+    const {data,error}=await sb.auth.signUp({email,password,options:{data:{username}}});
     if(error)throw error;
-    if(data.user){const {error:pe}=await sb.from('pmar_profiles').insert({user_id:data.user.id,username});if(pe)throw pe;}
     if(!data.session){say('حساب ساخته شد؛ ایمیلت را برای تأیید بررسی کن، سپس وارد شو.');return;}
+    if(data.user){const {error:pe}=await sb.from('pmar_profiles').upsert({user_id:data.user.id,username});if(pe)throw pe;}
    }else{
     const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
    }
@@ -93,7 +93,8 @@ h2{font-size:22px;margin:42px 0 18px}.grid{display:grid;grid-template-columns:re
   const {data:{session}}=await sb.auth.getSession();user=session?.user||null;
   $('pmar-auth').style.display=user?'none':'block';$('pmar-user-area').style.display=user?'block':'none';
   if(user){
-   const {data:p}=await sb.from('pmar_profiles').select('username').eq('user_id',user.id).maybeSingle();
+   let {data:p}=await sb.from('pmar_profiles').select('username').eq('user_id',user.id).maybeSingle();
+   if(!p && user.user_metadata?.username){const {data:created}=await sb.from('pmar_profiles').upsert({user_id:user.id,username:user.user_metadata.username}).select('username').maybeSingle();p=created;}
    $('pmar-welcome').textContent='سلام '+(p?.username||user.email)+' 👋';
    const {data:a}=await sb.from('pmar_admins').select('user_id').eq('user_id',user.id).maybeSingle();isAdmin=!!a;
   }else isAdmin=false;
