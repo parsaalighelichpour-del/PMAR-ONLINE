@@ -4705,7 +4705,7 @@ async function check(){
   }
   const sb=window.supabase.createClient('https://itlbnqxmfsggimriwlgz.supabase.co','sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg',{auth:{persistSession:true,autoRefreshToken:true}});
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){goBack();return;}
+  if(!session||session.user.is_anonymous){goBack();return;}
   const {data:g,error:ge}=await sb.from('pmar_games').select('is_free,is_active').eq('slug','world-v5').maybeSingle();
   if(ge||!g||!g.is_active){goBack();return;}
   if(g.is_free){document.documentElement.style.visibility='visible';return;}
