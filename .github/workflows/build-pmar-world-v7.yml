@@ -1,0 +1,68 @@
+name: Build PMAR World Version 7
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Pmar123.zip'
+      - '.github/workflows/build-pmar-world-v7.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pmar-world-v7
+  cancel-in-progress: true
+
+jobs:
+  build-v7:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Extract version 7 project
+        run: |
+          mkdir -p source-v7
+          unzip -oq 'Pmar123.zip' -d source-v7
+      - name: Build or prepare browser game
+        shell: bash
+        run: |
+          set -e
+          PACKAGE="$(find source-v7 -maxdepth 6 -name package.json -print -quit || true)"
+          if [ -n "$PACKAGE" ]; then
+            PROJECT_DIR="$(dirname "$PACKAGE")"
+            cd "$PROJECT_DIR"
+            if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+            if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then npm run build; fi
+            cd "$GITHUB_WORKSPACE"
+            OUTPUT_DIR=""
+            for candidate in "$PROJECT_DIR/dist" "$PROJECT_DIR/build" "$PROJECT_DIR/out"; do
+              if [ -f "$candidate/index.html" ]; then OUTPUT_DIR="$candidate"; break; fi
+            done
+            if [ -z "$OUTPUT_DIR" ]; then OUTPUT_DIR="$PROJECT_DIR"; fi
+          else
+            HTML_FILE="$(find source-v7 -maxdepth 6 -iname 'index.html' -print -quit)"
+            test -n "$HTML_FILE"
+            OUTPUT_DIR="$(dirname "$HTML_FILE")"
+          fi
+          test -f "$OUTPUT_DIR/index.html"
+          rm -rf "version7"
+          mkdir -p "version7"
+          cp -a "$OUTPUT_DIR"/. "version7"/
+          sed -i -E 's/(src|href)=(["\x27])\/(assets|static|_next|js|css|images|img)\//\1=\2.\/\3\//g' "version7/index.html"
+          test -s "version7/index.html"
+      - name: Sync latest main before commit
+        run: |
+          git pull --rebase origin main
+      - name: Commit version 7 browser build
+        uses: stefanzweifel/git-auto-commit-action@v6
+        with:
+          commit_message: 'Build PMAR World version 7 from Pmar123.zip'
+          file_pattern: 'version7/**'
