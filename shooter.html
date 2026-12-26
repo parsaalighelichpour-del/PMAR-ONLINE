@@ -25,6 +25,28 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #45677e;backgr
 #touch{display:none;position:fixed;z-index:4;bottom:18px;right:15px;gap:6px}#touch button{width:48px;height:48px;padding:0;border-radius:50%;background:#15394dcc;color:white;border:1px solid #8bdcff}
 @media(max-width:700px){.hud{inset:7px}.panel{padding:8px}.stats{gap:4px}.stat{min-width:50px}.stat b{font-size:15px}#help{font-size:9px;max-width:210px;bottom:6px;left:6px}.energy{width:75px}#touch{display:flex}}
 </style>
+<script id="PMAR-ENTITLEMENT-GATE">
+(()=>{document.documentElement.style.visibility='hidden';
+const goBack=()=>location.replace('./index.html');
+async function check(){
+ try{
+  if(!window.supabase){
+   await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});
+  }
+  const sb=window.supabase.createClient('https://itlbnqxmfsggimriwlgz.supabase.co','sb_publishable_ui2eqoW6-b8Yc7oDzyU6Pg_eeHg',{auth:{persistSession:true,autoRefreshToken:true}});
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){goBack();return;}
+  const {data:g,error:ge}=await sb.from('pmar_games').select('is_free,is_active').eq('slug','arena').maybeSingle();
+  if(ge||!g||!g.is_active){goBack();return;}
+  if(g.is_free){document.documentElement.style.visibility='visible';return;}
+  const {data:p,error:pe}=await sb.from('pmar_purchases').select('id').eq('user_id',session.user.id).eq('game_slug','arena').maybeSingle();
+  if(pe||!p){goBack();return;}
+  document.documentElement.style.visibility='visible';
+ }catch(e){goBack();}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',check,{once:true});else check();
+})();
+</script>
 </head>
 <body>
 <div id="game"></div><div id="crosshair"></div>
