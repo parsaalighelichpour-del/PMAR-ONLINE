@@ -90,7 +90,7 @@ h2{font-size:22px;margin:42px 0 18px}.grid{display:grid;grid-template-columns:re
  $('pmar-logout').onclick=async()=>{await sb.auth.signOut();user=null;await refresh();say('از حساب خارج شدی.');};
  $('pmar-my-games').onclick=showMyGames;$('pmar-my-orders').onclick=showMyOrders;
  async function refresh(){
-  const {data:{session}}=await sb.auth.getSession();user=session?.user||null;
+  const {data:{session}}=await sb.auth.getSession();if(session?.user?.is_anonymous){await sb.auth.signOut();user=null;}else user=session?.user||null;
   $('pmar-auth').style.display=user?'none':'block';$('pmar-user-area').style.display=user?'block':'none';
   if(user){
    let {data:p}=await sb.from('pmar_profiles').select('username').eq('user_id',user.id).maybeSingle();
