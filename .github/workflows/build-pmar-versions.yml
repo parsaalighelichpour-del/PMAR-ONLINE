@@ -1,0 +1,66 @@
+name: Build PMAR World versions 9-12
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PMAR-ONLINE
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: false
+
+      - name: Download and build game projects
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p version9 version10 version11 version12
+          declare -A packages=(
+            [9]=P1212.zip
+            [10]=P1393.zip
+            [11]=P110.zip
+            [12]=P123.zip
+          )
+          for version in 9 10 11 12; do
+            zip="${packages[$version]}"
+            work="$RUNNER_TEMP/pmar-$version"
+            mkdir -p "$work"
+            curl -fL "https://raw.githubusercontent.com/parsaalighelichpour-del/pmar-site/main/$zip" -o "$work/game.zip"
+            unzip -q "$work/game.zip" -d "$work/project"
+            cd "$work/project"
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install
+            fi
+            npm run build -- --base=./
+            test -f dist/index.html
+            rm -rf "$GITHUB_WORKSPACE/version$version"
+            mkdir -p "$GITHUB_WORKSPACE/version$version"
+            cp -R dist/. "$GITHUB_WORKSPACE/version$version/"
+          done
+
+      - name: Commit playable versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version9 version10 version11 version12
+          if git diff --cached --quiet; then
+            echo "No built game changes to commit."
+          else
+            git commit -m "Build PMAR World versions 9-12"
+            git push origin HEAD:main
+          fi
