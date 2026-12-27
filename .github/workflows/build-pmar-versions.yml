@@ -1,6 +1,9 @@
 name: Build PMAR World versions 9-12
 
 on:
+  push:
+    paths:
+      - '.github/workflows/build-pmar-versions.yml'
   workflow_dispatch:
 
 permissions:
