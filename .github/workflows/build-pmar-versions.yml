@@ -38,7 +38,7 @@ jobs:
             zip="${packages[$version]}"
             work="$RUNNER_TEMP/pmar-$version"
             mkdir -p "$work"
-            curl -fL "https://raw.githubusercontent.com/parsaalighelichpour-del/pmar-site/main/$zip" -o "$work/game.zip"
+            curl --retry 6 --retry-all-errors --retry-delay 3 -fL "https://raw.githubusercontent.com/parsaalighelichpour-del/pmar-site/main/$zip" -o "$work/game.zip"
             unzip -q "$work/game.zip" -d "$work/project"
             cd "$work/project"
             if [ -f package-lock.json ]; then
