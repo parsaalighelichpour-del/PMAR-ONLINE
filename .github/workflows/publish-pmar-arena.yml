@@ -1,0 +1,44 @@
+name: Publish PMAR Arena ZIP
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'develop-pmar-arena-game.zip'
+      - '.github/workflows/publish-pmar-arena.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract game for direct browser play
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/pmar-arena-unpack arena
+          mkdir -p /tmp/pmar-arena-unpack arena
+          unzip -q develop-pmar-arena-game.zip -d /tmp/pmar-arena-unpack
+          ENTRY="$(find /tmp/pmar-arena-unpack -type f -iname 'index.html' -print -quit)"
+          if [ -z "$ENTRY" ]; then
+            echo "ZIP must contain an index.html entry point for direct browser play."
+            find /tmp/pmar-arena-unpack -maxdepth 3 -type f | head -80
+            exit 1
+          fi
+          ROOT="$(dirname "$ENTRY")"
+          cp -a "$ROOT"/. arena/
+          test -f arena/index.html
+      - name: Commit extracted web build
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add arena
+          if git diff --cached --quiet; then
+            echo "No extracted files changed."
+          else
+            git commit -m "Publish PMAR Arena web build"
+            git push
+          fi
