@@ -9,7 +9,6 @@ import {
 } from "@/lib/game/engine";
 import { getAudio } from "@/lib/game/audio";
 import { getMap, getMode, type GameMode, type GameSettings, type MapId, type PlayerProfile } from "@/lib/game/types";
-import { completeMatch } from "@/lib/client/api";
 import type { NetRoomState } from "@/lib/net/protocol";
 
 interface Props {
@@ -19,7 +18,6 @@ interface Props {
   profile: PlayerProfile;
   online?: { roomId: string; roomCode: string; selfId: number; token: string; initial: NetRoomState };
   onExit: () => void;
-  onProfileUpdate: (profile: PlayerProfile) => void;
   onRematch?: () => void;
 }
 
@@ -65,7 +63,6 @@ export default function GameView({
   profile,
   online,
   onExit,
-  onProfileUpdate,
   onRematch,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -78,11 +75,8 @@ export default function GameView({
   const [paused, setPaused] = useState(false);
   const [showBoard, setShowBoard] = useState(false);
   const [result, setResult] = useState<MatchResultData | null>(null);
-  const [rewards, setRewards] = useState<{ xp: number; coins: number; levelUp: boolean } | null>(null);
-  const [saving, setSaving] = useState(false);
   const [fatal, setFatal] = useState<string | null>(null);
   const toastId = useRef(1);
-  const savedRef = useRef(false);
 
   const modeDef = useMemo(() => getMode(mode), [mode]);
   const mapDef = useMemo(() => getMap(mapId), [mapId]);
@@ -230,46 +224,6 @@ export default function GameView({
       }
     }
   }, [hud.radar, mapDef.size, mode]);
-
-  const saveResult = useCallback(async () => {
-    if (!result || savedRef.current) return;
-    savedRef.current = true;
-    setSaving(true);
-    try {
-      const res = await completeMatch({
-        mode: result.mode,
-        mapId: result.mapId,
-        kills: result.kills,
-        deaths: result.deaths,
-        score: result.score,
-        won: result.won,
-        duration: result.duration,
-        bestStreak: result.bestStreak,
-        winnerTeam: result.winnerTeam,
-        winnerId: result.winnerId,
-        board: result.board.map((b) => ({
-          playerId: b.playerId,
-          name: b.name,
-          team: b.team,
-          kills: b.kills,
-          deaths: b.deaths,
-          score: b.score,
-          won: b.won,
-        })),
-      });
-      setRewards(res.rewards);
-      onProfileUpdate(res.profile);
-      if (res.rewards.levelUp) getAudio().play("levelUp", 0.8);
-    } catch {
-      /* progress is best-effort; the match still counts locally */
-    } finally {
-      setSaving(false);
-    }
-  }, [result, onProfileUpdate]);
-
-  useEffect(() => {
-    if (result) void saveResult();
-  }, [result, saveResult]);
 
   const engage = useCallback(() => {
     const engine = engineRef.current;
@@ -601,18 +555,8 @@ export default function GameView({
                 </p>
               </div>
               <div className="text-right">
-                <div className="text-[10px] uppercase tracking-[0.3em] text-cyan-200/50">Rewards</div>
-                <div className="mono text-2xl font-black text-cyan-200">
-                  {rewards ? `+${rewards.xp} XP` : saving ? "…" : "—"}
-                </div>
-                <div className="mono text-sm font-bold text-amber-300">
-                  {rewards ? `+${rewards.coins} coins` : ""}
-                </div>
-                {rewards?.levelUp && (
-                  <div className="mt-1 inline-block rounded bg-violet-500/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-violet-200">
-                    Level up!
-                  </div>
-                )}
+                <div className="text-[10px] uppercase tracking-[0.3em] text-cyan-200/50">Offline session</div>
+                <div className="mono text-sm font-black text-cyan-200">NOT SAVED</div>
               </div>
             </div>
 
