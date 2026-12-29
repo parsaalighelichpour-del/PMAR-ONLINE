@@ -1,0 +1,54 @@
+name: Build PMAR World Version 2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'initial-user-greeting.zip'
+      - '.github/workflows/build-pmar-world.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pmar-world-v2
+  cancel-in-progress: true
+
+jobs:
+  build-v2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract version 2 project
+        run: |
+          mkdir -p source-v2
+          unzip -oq initial-user-greeting.zip -d source-v2
+          test -s source-v2/package.json
+
+      - name: Install dependencies
+        working-directory: source-v2
+        run: npm ci --no-audit --no-fund
+
+      - name: Build version 2
+        working-directory: source-v2
+        run: npm run build
+
+      - name: Publish version 2 game page
+        run: |
+          test -s source-v2/dist/index.html
+          cp source-v2/dist/index.html world2.html
+
+
+      - name: Commit version 2 game page
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: 'Publish PMAR World version 2'
+          file_pattern: world2.html
